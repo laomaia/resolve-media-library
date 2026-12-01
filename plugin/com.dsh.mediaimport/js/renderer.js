@@ -93,7 +93,6 @@ const el = {
   btnUpdateClose: $('btnUpdateClose'),
   btnUpdateGo: $('btnUpdateGo'),
   btnUpdateNow: $('btnUpdateNow'),
-  btnUpdateRestart: $('btnUpdateRestart'),
   updateProgress: $('updateProgress'),
   updateBar: $('updateBar'),
   updateProgressText: $('updateProgressText'),
@@ -869,14 +868,28 @@ el.searchInput.addEventListener('input', () => {
   render();
 });
 
-// 置顶
+// 置顶：按钮状态完全由窗口真实状态决定
 el.btnOnTop.addEventListener('click', async () => {
   const res = await api.toggleAlwaysOnTop();
   if (res.ok) {
     el.btnOnTop.classList.toggle('active', res.alwaysOnTop);
+    el.btnOnTop.textContent = res.alwaysOnTop ? '置顶' : '未置顶';
     toast(res.alwaysOnTop ? '已置顶' : '已取消置顶', 'ok');
   }
 });
+
+/** 启动时同步按钮与实际窗口状态，避免显示不符 */
+async function syncOnTopButton() {
+  try {
+    const res = await api.getAlwaysOnTop();
+    if (res.ok) {
+      el.btnOnTop.classList.toggle('active', res.alwaysOnTop);
+      el.btnOnTop.textContent = res.alwaysOnTop ? '置顶' : '未置顶';
+    }
+  } catch {
+    // 忽略
+  }
+}
 
 // 诊断
 el.btnDiagnose.addEventListener('click', async () => {
@@ -1063,7 +1076,6 @@ el.btnUpdateNow.addEventListener('click', async () => {
       (res.skipped && res.skipped.length ? `，跳过 ${res.skipped.length} 个占用中的文件` : '');
 
     el.btnUpdateNow.style.display = 'none';
-    el.btnUpdateRestart.style.display = '';
     el.updateTip.style.display = 'block';
     el.updateTip.innerHTML =
       '<b style="color:#e5bb5a">更新已下载安装完成，但需要重启达芬奇才会生效。</b>' +
@@ -1082,13 +1094,6 @@ el.btnUpdateNow.addEventListener('click', async () => {
     el.btnUpdateNow.disabled = false;
     el.btnUpdateNow.textContent = '重试';
   }
-});
-
-// 已重启 → 仅关闭提示
-el.btnUpdateRestart.addEventListener('click', async () => {
-  el.updateMask.classList.remove('show');
-  updateInfo = null;
-  hideUpdateBadge();
 });
 
 // 手动下载（备选）
@@ -1187,6 +1192,7 @@ el.btnCheckUpdate.addEventListener('click', async () => {
 // ── 启动 ──────────────────────────────────────────────────────
 (async function init() {
   await loadConfig();
+  await syncOnTopButton();   // 让按钮显示与窗口实际置顶状态一致
   await loadTagSchema();
 
   // 先展示本地缓存的列表（WebDAV 模式读 index.json，没网也有内容）

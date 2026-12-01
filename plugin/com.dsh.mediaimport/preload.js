@@ -55,5 +55,6 @@ contextBridge.exposeInMainWorld('mediaLibrary', {
   diskVersion: () => ipcRenderer.invoke('app:diskVersion'),
   onUpdateProgress: (cb) => on('update:progress', cb),
   toggleAlwaysOnTop: (value) => ipcRenderer.invoke('win:toggleOnTop', value),
+  getAlwaysOnTop: () => ipcRenderer.invoke('win:getOnTop'),
   dockRight: () => ipcRenderer.invoke('win:dockRight'),
 });

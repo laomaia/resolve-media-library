@@ -31,7 +31,7 @@ const updater = require('./updater');
 const autoinstall = require('./autoinstall');
 
 const PLUGIN_ID = 'com.dsh.mediaimport';
-const PLUGIN_VERSION = '3.8';
+const PLUGIN_VERSION = '3.9';
 
 // ── 全局状态 ──────────────────────────────────────────────────
 let mainWindow = null;
@@ -1147,6 +1147,7 @@ function registerIpc() {
   ipcMain.handle('app:applyUpdate', applyUpdate);
   ipcMain.handle('app:diskVersion', getDiskVersion);
   ipcMain.handle('win:toggleOnTop', toggleAlwaysOnTop);
+  ipcMain.handle('win:getOnTop', getAlwaysOnTop);
   ipcMain.handle('win:dockRight', dockRight);
 }
 
@@ -1173,7 +1174,8 @@ function createWindow() {
 
   // 有保存位置就用，否则贴右侧
   const bounds = saved && saved.width ? saved : defaultBounds();
-  const onTop = settings.alwaysOnTop !== false; // 默认置顶
+  // 默认不置顶：只有用户明确开启过才置顶
+  const onTop = settings.alwaysOnTop === true;
 
   mainWindow = new BrowserWindow({
     width: bounds.width,
@@ -1184,7 +1186,6 @@ function createWindow() {
     minHeight: 420,
     title: '素材库',
     backgroundColor: '#1b1b1b',
-    // 置顶：始终浮在达芬奇上方，拖拽时不用来回切窗口
     alwaysOnTop: onTop,
     // 不要任务栏重复图标，像个工具面板
     skipTaskbar: false,
@@ -1198,7 +1199,7 @@ function createWindow() {
     },
   });
 
-  // 置顶时降低层级感，避免完全遮住对话框
+  // 置顶时用 floating 层级
   if (onTop) {
     mainWindow.setAlwaysOnTop(true, 'floating');
   }
@@ -1226,16 +1227,29 @@ function createWindow() {
 }
 
 /** 切换置顶 */
+/**
+ * 切换 / 查询窗口置顶
+ *
+ * 不传 value 就是切换；传 boolean 就是设为该值。
+ * 返回值始终带上窗口的【真实】置顶状态，前端据此更新按钮，避免状态不同步。
+ */
 async function toggleAlwaysOnTop(_e, value) {
   if (!mainWindow || mainWindow.isDestroyed()) return { ok: false, error: '窗口不可用' };
 
-  const next = typeof value === 'boolean'
-    ? value
-    : !configStore.getSettings().alwaysOnTop;
+  // 以窗口实际状态为准，不用配置文件里的值（可能不同步）
+  const current = mainWindow.isAlwaysOnTop();
+  const next = typeof value === 'boolean' ? value : !current;
 
   mainWindow.setAlwaysOnTop(next, next ? 'floating' : undefined);
   await configStore.updateSettings({ alwaysOnTop: next });
+
   return { ok: true, alwaysOnTop: next };
+}
+
+/** 只查询当前置顶状态，不改动 */
+async function getAlwaysOnTop() {
+  if (!mainWindow || mainWindow.isDestroyed()) return { ok: false, alwaysOnTop: false };
+  return { ok: true, alwaysOnTop: mainWindow.isAlwaysOnTop() };
 }
 
 /** 把窗口吸附到屏幕右侧并收窄 */
