@@ -96,6 +96,8 @@ const el = {
   updateCurrent: $('updateCurrent'),
   updateNew: $('updateNew'),
   updateNotes: $('updateNotes'),
+  btnCheckUpdate: $('btnCheckUpdate'),
+  updateStatus: $('updateStatus'),
 };
 
 // ── 工具 ──────────────────────────────────────────────────────
@@ -818,31 +820,55 @@ api.onDownloadProgress((p) => {
 
 // ── 自动更新 ──────────────────────────────────────────────────
 let updateInfo = null;
+let updateChecked = false;
+
+/** 隐藏更新徽章 */
+function hideUpdateBadge() {
+  if (el.btnUpdate) el.btnUpdate.style.display = 'none';
+}
+
+/** 显示更新徽章 */
+function showUpdateBadge(version) {
+  if (!el.btnUpdate) return;
+  el.btnUpdate.style.display = 'inline-flex';
+  el.btnUpdate.textContent = `新版本 v${version}`;
+}
 
 async function checkForUpdate(silent = true) {
   try {
     const res = await api.checkUpdate();
+    updateChecked = true;
+
     if (!res.ok) {
       if (!silent) toast(`检查更新失败：${res.error}`, 'err');
-      return;
+      // 检查失败也要清缓存，避免点了没反应
+      updateInfo = null;
+      return res;
     }
 
     if (!res.hasUpdate) {
+      // 版本相同或本地更新 → 清掉徽章和缓存的更新信息
+      updateInfo = null;
+      hideUpdateBadge();
       if (!silent) toast(`已是最新版本 v${res.current}`, 'ok');
-      return;
+      return res;
     }
 
     updateInfo = res;
-    el.btnUpdate.style.display = 'inline-flex';
-    el.btnUpdate.textContent = `新版本 v${res.remote.version}`;
-
+    showUpdateBadge(res.remote.version);
     if (silent) showUpdateDialog(res);
+    return res;
   } catch (err) {
+    updateChecked = true;
+    updateInfo = null;
     if (!silent) toast(`检查更新失败：${(err && err.message) || err}`, 'err');
+    return { ok: false, error: (err && err.message) || '检查失败' };
   }
 }
 
 function showUpdateDialog(res) {
+  if (!res || !res.remote) return;
+
   el.updateCurrent.textContent = `v${res.current}`;
   el.updateNew.textContent = `v${res.remote.version}`;
 
@@ -853,7 +879,17 @@ function showUpdateDialog(res) {
   el.updateMask.classList.add('show');
 }
 
-el.btnUpdate.addEventListener('click', () => {
+// 点徽章：有缓存就弹窗，没有就当场查一次
+el.btnUpdate.addEventListener('click', async () => {
+  if (updateInfo) {
+    showUpdateDialog(updateInfo);
+    return;
+  }
+
+  // 没有缓存了（版本已是新版）→ 通知用户，并再查一次
+  toast('正在重新检查更新…');
+  await checkForUpdate(false);
+
   if (updateInfo) showUpdateDialog(updateInfo);
 });
 
@@ -871,6 +907,34 @@ el.btnUpdateGo.addEventListener('click', async () => {
   } else {
     toast(`无法打开浏览器：${r.error}`, 'err');
   }
+});
+
+// 设置里手动检查更新
+el.btnCheckUpdate.addEventListener('click', async () => {
+  el.updateStatus.textContent = '检查中…';
+  el.updateStatus.className = 'update-status';
+
+  const res = await api.checkUpdate();
+
+  if (!res.ok) {
+    el.updateStatus.textContent = `✗ 检查失败：${res.error}`;
+    el.updateStatus.className = 'update-status err';
+    return;
+  }
+
+  if (!res.hasUpdate) {
+    el.updateStatus.textContent = `✓ 已是最新版本 v${res.current}`;
+    el.updateStatus.className = 'update-status ok';
+    updateInfo = null;
+    hideUpdateBadge();
+    return;
+  }
+
+  el.updateStatus.textContent = `发现新版本 v${res.remote.version}`;
+  el.updateStatus.className = 'update-status warn';
+  updateInfo = res;
+  showUpdateBadge(res.remote.version);
+  showUpdateDialog(res);
 });
 
 // ── 启动 ──────────────────────────────────────────────────────

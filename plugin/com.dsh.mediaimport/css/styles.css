@@ -472,6 +472,16 @@ body { display: flex; flex-direction: column; }
   margin-bottom: 12px;
 }
 
+.update-status {
+  font-size: 11.5px;
+  padding-top: 8px;
+  min-height: 16px;
+}
+
+.update-status.ok { color: var(--ok); }
+.update-status.err { color: var(--err); }
+.update-status.warn { color: var(--warn); }
+
 /* ── 状态筛选浮层 ── */
 .popover {
   position: fixed;

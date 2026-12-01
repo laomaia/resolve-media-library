@@ -72,6 +72,7 @@
     <button id="btnStatusFilter" class="status-filter" title="筛选下载状态">全部</button>
     <span class="divider">·</span>
     <span id="versionText" class="muted"></span>
+    <button id="btnUpdate" class="update-badge" style="display:none" title="有新版本可用">有新版本</button>
   </footer>
 
   <div class="popover" id="statusPopover">
@@ -101,6 +102,7 @@
           </div>
         </div>
 
+        <!-- 本地模式 -->
         <div id="panelLocal">
           <label class="field">
             <span>素材文件夹</span>
@@ -112,6 +114,7 @@
           </label>
         </div>
 
+        <!-- WebDAV 模式 -->
         <div id="panelWebdav" style="display:none">
           <label class="field">
             <span>WebDAV 地址</span>
@@ -124,7 +127,9 @@
           <label class="field">
             <span>应用密码</span>
             <input type="password" id="inpPassword" placeholder="不是登录密码" />
-            <small class="tip">在坚果云网页版「账户信息 → 安全选项 → 第三方应用管理」生成应用密码。</small>
+            <small class="tip">
+              在坚果云网页版「账户信息 → 安全选项 → 第三方应用管理」生成应用密码。
+            </small>
           </label>
           <label class="field">
             <span>素材库路径</span>
@@ -144,9 +149,11 @@
         <div class="modal-actions">
           <button id="btnTest" class="btn">测试连接</button>
           <button id="btnDiagnose" class="btn">诊断</button>
-          <span class="spacer" style="flex:1"></span>
+          <button id="btnCheckUpdate" class="btn">检查更新</button>
+          <span class="spacer"></span>
           <button id="btnSaveConfig" class="btn btn-primary">保存</button>
         </div>
+        <div id="updateStatus" class="update-status"></div>
         <pre id="diagOutput" class="diag-output" style="display:none"></pre>
       </div>
     </div>
@@ -176,6 +183,31 @@
       </div>
     </div>
 
+  <div class="modal-mask" id="updateMask">
+    <div class="modal modal-update">
+      <div class="modal-head">
+        <h3>发现新版本</h3>
+        <button id="btnUpdateClose" class="btn btn-sm">以后再说</button>
+      </div>
+      <div class="modal-body">
+        <div class="update-version">
+          <span class="update-cur" id="updateCurrent">v2.5</span>
+          <span class="update-arrow">→</span>
+          <span class="update-new" id="updateNew">v2.6</span>
+        </div>
+        <div class="update-notes" id="updateNotes"></div>
+        <div class="update-tip">
+          点「去下载」会打开浏览器。下载后解压覆盖插件文件夹，重启达芬奇即可。
+          <br>设置和标签不会丢失。
+        </div>
+        <div class="modal-actions">
+          <span class="spacer" style="flex:1"></span>
+          <button id="btnUpdateGo" class="btn btn-primary">去下载</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <div class="toast" id="toast"></div>
 
   <script src="preview-mock.js"></script>
@@ -190,6 +222,22 @@
       if (b) b.click();
     }, 500);
     // 预览播放状态：?playing=1 让第一张卡片进入播放外观
+    // ?view=update 模拟发现新版本
+    if (v === 'update') setTimeout(() => {
+      const mask = document.getElementById('updateMask');
+      document.getElementById('updateCurrent').textContent = 'v2.5';
+      document.getElementById('updateNew').textContent = 'v2.6';
+      const notes = document.getElementById('updateNotes');
+      notes.textContent = '修复若干问题\n- 更新徽章现在会自动消失\n- 点徽章可以重新检查\n- 设置里可以手动检查更新';
+      notes.style.display = 'block';
+      mask.classList.add('show');
+      mask.style.display = 'flex';
+      mask.style.zIndex = '9999';
+      const badge = document.getElementById('btnUpdate');
+      badge.style.display = 'inline-flex';
+      badge.textContent = '新版本 v2.6';
+    }, 800);
+
     if (p.get('playing')) setTimeout(() => {
       const card = document.querySelector('.card');
       if (card) {

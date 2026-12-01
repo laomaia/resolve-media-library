@@ -132,10 +132,19 @@ window.mediaLibrary = {
   },
   onDownloadProgress: () => () => {},
 
+  checkUpdate: async () => ({
+    ok: true,
+    hasUpdate: false,
+    current: '2.5',
+    remote: { version: '2.5', notes: '', downloadUrl: '', publishedAt: '' },
+  }),
+  openDownload: async () => ({ ok: true }),
+
   appInfo: async () => ({
     resolveConnected: true,
     resolveVersion: '21.0.2.0004',
     pluginId: 'com.dsh.mediaimport',
+    pluginVersion: '2.5',
     libraryRoot: 'D:\\素材库',
   }),
 
