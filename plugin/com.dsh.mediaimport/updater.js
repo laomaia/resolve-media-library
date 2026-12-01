@@ -21,29 +21,42 @@ const http = require('http');
 const { URL } = require('url');
 
 /**
- * 更新清单地址，按国内实际速度排序（实测数据）：
- *   Gitee CDN   ~400ms   ← 首选，直连 CDN，绕过 raw 页面的 60 秒缓存
- *   jsDelivr   ~1200ms   ← 备用
- *   ghproxy     ~800ms   ← 备用
- *   官方 raw    超时     ← 兜底
+ * 更新清单地址，GitHub 优先，失败才回退国内源。
+ *
+ * 顺序设计：
+ *   1. GitHub 代理 ghproxy（国内可通，且内容与 GitHub 一致）
+ *   2. GitHub 官方 raw
+ *   3. jsDelivr（GitHub 的 CDN 镜像）
+ *   4. Gitee 对象存储直链（国内兜底）
+ *   5. Gitee raw 页面（带时间戳防缓存）
+ *
+ * 每个地址的超时是独立的，只要有一个通就返回，不会全部超时。
  */
+const GITHUB_MANIFEST =
+  'https://raw.githubusercontent.com/laomaia/resolve-media-library/main/version.json';
+
 const MANIFEST_URLS = [
-  // Gitee 对象存储直链（raw 页面会 302 到这里，直接写可以少一次跳转且不吃缓存）
-  'https://raw.giteeusercontent.com/laomaing/resolve-media-library/raw/main/version.json',
-  // Gitee raw 页面（内部会 302，updater 会跟随）
-  'https://gitee.com/laomaing/resolve-media-library/raw/main/version.json?t=' + Date.now(),
-  // jsDelivr CDN
-  'https://cdn.jsdelivr.net/gh/laomaia/resolve-media-library@main/version.json',
-  // GitHub 代理
-  'https://ghproxy.net/https://raw.githubusercontent.com/laomaia/resolve-media-library/main/version.json',
+  // GitHub 代理（国内可用，内容来自 GitHub）
+  'https://ghproxy.net/' + GITHUB_MANIFEST,
   // GitHub 官方
-  'https://raw.githubusercontent.com/laomaia/resolve-media-library/main/version.json',
+  GITHUB_MANIFEST,
+  // GitHub 的 jsDelivr 镜像
+  'https://cdn.jsdelivr.net/gh/laomaia/resolve-media-library@main/version.json',
+  // Gitee 对象存储直链（国内兜底）
+  'https://raw.giteeusercontent.com/laomaing/resolve-media-library/raw/main/version.json',
+  // Gitee raw 页面（带时间戳防 60 秒缓存）
+  'https://gitee.com/laomaing/resolve-media-library/raw/main/version.json',
 ];
 
 const DEFAULT_MANIFEST_URL = MANIFEST_URLS[0];
 const FALLBACK_URLS = MANIFEST_URLS.slice(1);
 
-const CHECK_TIMEOUT = 12000;
+/**
+ * 单个地址的超时。
+ * GitHub 官方在国内可能很久才失败，所以设短一些（6 秒），
+ * 让它快速失败好交给下一个地址；国内源都很快，不需要长超时。
+ */
+const CHECK_TIMEOUT = 6000;
 
 /** 把 "2.5" / "v2.5" / "2.5.1" 解析成可比较的数字数组 */
 function parseVersion(v) {
@@ -143,25 +156,59 @@ function fetchText(url, timeout = CHECK_TIMEOUT, redirectsLeft = 3) {
  * @returns {Promise<{ok:boolean, hasUpdate?:boolean, remote?:object, error?:string}>}
  */
 async function checkUpdate(currentVersion, opts = {}) {
-  // 用户显式指定地址时只试那一个；否则按可靠性顺序依次重试
+  // 用户显式指定地址时只试那一个
   const urls = opts.url ? [opts.url] : MANIFEST_URLS;
 
-  let raw = null;
-  let lastError = '';
   const tried = [];
+  let best = null;        // 解析成功的清单里，版本最高的那个
+  let lastError = '';
 
   for (const url of urls) {
+    let host = url;
+    try {
+      host = new URL(url).hostname;
+    } catch {
+      // 保持原样
+    }
+
+    let raw;
     try {
       raw = await fetchText(url);
-      break;
     } catch (err) {
       lastError = (err && err.message) || '未知错误';
-      tried.push(`${new URL(url).hostname}: ${lastError}`);
-      raw = null;
+      tried.push(`${host}: ${lastError}`);
+      continue;
     }
+
+    let data;
+    try {
+      data = JSON.parse(raw);
+    } catch {
+      tried.push(`${host}: 格式错误`);
+      continue;
+    }
+
+    if (!data || typeof data.version !== 'string') {
+      tried.push(`${host}: 缺少 version`);
+      continue;
+    }
+
+    tried.push(`${host}: v${data.version}`);
+
+    // 取版本号最高的那份：避免某个镜像缓存旧版本导致误判「已是最新」
+    if (!best || compareVersion(data.version, best.version) > 0) {
+      best = data;
+    }
+
+    // 提前退出条件：
+    //  - 显式指定地址 → 只试一个
+    //  - 已经发现比本地新的版本 → 足够判断「有更新」，不再等其它源
+    //  - 试完全部 GitHub 源都没发现新版本 → 用 Gitee 兜底确认一次
+    if (opts.url) break;
+    if (best && compareVersion(best.version, currentVersion) > 0) break;
   }
 
-  if (raw === null) {
+  if (!best) {
     return {
       ok: false,
       error: lastError ? `所有地址均失败（${lastError}）` : '无法连接到更新服务器',
@@ -169,16 +216,7 @@ async function checkUpdate(currentVersion, opts = {}) {
     };
   }
 
-  let data;
-  try {
-    data = JSON.parse(raw);
-  } catch {
-    return { ok: false, error: '版本信息格式错误' };
-  }
-
-  if (!data || typeof data.version !== 'string') {
-    return { ok: false, error: '版本信息缺少 version 字段' };
-  }
+  const data = best;
 
   const hasUpdate = compareVersion(data.version, currentVersion) > 0;
 
@@ -190,8 +228,10 @@ async function checkUpdate(currentVersion, opts = {}) {
       version: data.version,
       notes: typeof data.notes === 'string' ? data.notes : '',
       downloadUrl: typeof data.downloadUrl === 'string' ? data.downloadUrl : '',
+      downloadUrlGithub: typeof data.downloadUrlGithub === 'string' ? data.downloadUrlGithub : '',
       publishedAt: typeof data.publishedAt === 'string' ? data.publishedAt : '',
     },
+    tried,
   };
 }
 

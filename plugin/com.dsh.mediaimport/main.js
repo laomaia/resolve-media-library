@@ -29,7 +29,7 @@ const { normalizeTags } = require('./tags');
 const updater = require('./updater');
 
 const PLUGIN_ID = 'com.dsh.mediaimport';
-const PLUGIN_VERSION = '2.9';
+const PLUGIN_VERSION = '3.0';
 
 // ── 全局状态 ──────────────────────────────────────────────────
 let mainWindow = null;

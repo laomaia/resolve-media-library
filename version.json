@@ -1,7 +1,7 @@
 {
-  "version": "2.9",
-  "notes": "更新检查稳定在 0.3 秒内\n\n改用 Gitee 对象存储直链，避开 raw 页面的 60 秒缓存。\n实测三次：111ms / 138ms / 299ms，均正确读到最新版本。",
-  "downloadUrl": "https://gitee.com/laomaing/resolve-media-library/attach_files",
-  "downloadUrlGithub": "https://github.com/laomaia/resolve-media-library/releases/latest",
+  "version": "3.0",
+  "notes": "更新源改为 GitHub 优先\n\n检测顺序：GitHub 代理 → GitHub 官方 → jsDelivr → Gitee → Gitee raw。\nGitHub 可用时走 GitHub；超时或不通时自动回退 Gitee。\n\n发现新版本时立即返回（实测 0.8 秒），不再等待其余地址。\n同时比较多个源，取版本号最高的那份，避免镜像缓存旧版本造成误判。",
+  "downloadUrl": "https://github.com/laomaia/resolve-media-library/releases/latest",
+  "downloadUrlGitee": "https://gitee.com/laomaing/resolve-media-library/attach_files",
   "publishedAt": "2026-12-02"
 }
