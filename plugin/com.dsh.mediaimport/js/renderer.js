@@ -653,19 +653,45 @@ async function doSync() {
   try {
     const res = await api.sync();
     if (!res.ok) {
-      setStatus(`失败：${res.error}`, 'err');
-      toast(`失败：${res.error}`, 'err');
+      const offline = isNetworkError(res.error);
+      if (offline) {
+        const n = state.items.length;
+        setStatus(n > 0 ? `无网络连接，显示本地缓存的 ${n} 个素材` : '无网络连接', 'warn');
+        toast('无网络连接，显示本地缓存', 'err');
+      } else {
+        setStatus(`同步失败：${res.error}`, 'err');
+        toast(`同步失败：${res.error}`, 'err');
+      }
       return;
     }
     await loadItems();
     setStatus(`找到 ${res.files} 个素材`, 'ok');
   } catch (err) {
-    setStatus(`异常：${(err && err.message) || err}`, 'err');
+    const msg = (err && err.message) || String(err);
+    if (isNetworkError(msg)) {
+      const n = state.items.length;
+      setStatus(n > 0 ? `无网络连接，显示本地缓存的 ${n} 个素材` : '无网络连接', 'warn');
+      toast('无网络连接，显示本地缓存', 'err');
+    } else {
+      setStatus(`同步异常：${msg}`, 'err');
+    }
   } finally {
     state.syncing = false;
     el.btnRefresh.disabled = false;
     el.btnRefresh.textContent = '刷新';
   }
+}
+
+/** 粗略判断是不是网络类错误 */
+function isNetworkError(message) {
+  const s = String(message || '').toLowerCase();
+  return [
+    'timeout', 'timed out', 'etimedout', '超时',
+    'enotfound', 'econnrefused', 'econnreset', 'eai_again',
+    'epipe', 'ehostunreach', 'enetunreach',
+    'network', 'socket', 'getaddrinfo',
+    '无法连接', '连接失败', '请求超时', '无网络',
+  ].some((k) => s.includes(k));
 }
 
 // ── 状态筛选弹层 ──────────────────────────────────────────────
@@ -960,6 +986,8 @@ el.btnCheckUpdate.addEventListener('click', async () => {
 (async function init() {
   await loadConfig();
   await loadTagSchema();
+
+  // 先展示本地缓存的列表（WebDAV 模式读 index.json，没网也有内容）
   await loadItems();
 
   const info = await api.appInfo();
@@ -972,11 +1000,67 @@ el.btnCheckUpdate.addEventListener('click', async () => {
     ? Boolean(state.config.localRoot)
     : Boolean(state.config.baseUrl && state.config.hasPassword);
 
-  if (!state.items.length) {
-    if (ready) await doSync();
-    else openSettings();
+  if (ready) {
+    // 每次打开都自动同步一次
+    await autoSyncOnStart();
+  } else {
+    openSettings();
   }
 
   // 启动 2 秒后静默检查更新，不阻塞界面
   setTimeout(() => { checkForUpdate(true); }, 2000);
 })();
+
+/**
+ * 启动时的自动同步
+ *
+ * 行为：
+ *  - 成功 → 静默更新列表
+ *  - 失败（多半是没网）→ 只提示这一次，列表保持本地缓存的内容
+ */
+async function autoSyncOnStart() {
+  const isLocal = state.config.sourceType !== 'webdav';
+
+  setStatus(isLocal ? '正在扫描素材…' : '正在同步云端…');
+
+  try {
+    const res = await api.sync();
+
+    if (!res.ok) {
+      // 同步失败：提示一次，不清空已有列表
+      const offline = isNetworkError(res.error);
+      const count = state.items.length;
+
+      if (offline) {
+        setStatus(
+          count > 0 ? `无网络连接，显示本地缓存的 ${count} 个素材` : '无网络连接，暂时读不到素材',
+          'warn'
+        );
+        toast('无网络连接，显示本地缓存', 'err');
+      } else {
+        setStatus(
+          count > 0 ? `同步失败，显示本地缓存的 ${count} 个素材` : `同步失败：${res.error}`,
+          'warn'
+        );
+        toast(`同步失败：${res.error}`, 'err');
+      }
+      return;
+    }
+
+    await loadItems();
+    setStatus(`已同步 ${res.files} 个素材`, 'ok');
+  } catch (err) {
+    const msg = (err && err.message) || String(err);
+    const count = state.items.length;
+
+    if (isNetworkError(msg)) {
+      setStatus(
+        count > 0 ? `无网络连接，显示本地缓存的 ${count} 个素材` : '无网络连接，暂时读不到素材',
+        'warn'
+      );
+      toast('无网络连接，显示本地缓存', 'err');
+    } else {
+      setStatus(`同步失败：${msg}`, 'warn');
+    }
+  }
+}

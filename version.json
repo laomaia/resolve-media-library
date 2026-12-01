@@ -1,6 +1,6 @@
 {
-  "version": "3.3",
-  "notes": "按目录名判定素材类型\n\n现在优先看文件的【第一层目录名】：\n- 音效/ sfx/ sound/ foley → 音效\n- BGM/ 音乐/ music/ 配乐/ ost → BGM\n- 图片/ image/ photo → 图片\n- 视频/ video/ footage → 视频\n\n目录没命中时，回退到原来的文件名关键词判断。\n\n好处：文件放进哪个目录就是哪个类型，改名不影响分类。",
+  "version": "3.4",
+  "notes": "启动时自动同步，断网提示一次\n\n- 每次打开插件自动拉取一次素材列表\n- 同步失败（多半是没网）时只提示一次，列表保持本地缓存的内容\n- 已下载的素材可以正常试听、拖拽，不受断网影响\n- 手动点「刷新」失败时同样不清空列表，并区分「无网络」和其他错误",
   "downloadUrl": "https://github.com/laomaia/resolve-media-library/releases/latest",
   "publishedAt": "2026-12-02"
 }
