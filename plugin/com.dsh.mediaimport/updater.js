@@ -20,10 +20,25 @@ const https = require('https');
 const http = require('http');
 const { URL } = require('url');
 
-const DEFAULT_MANIFEST_URL =
-  'https://raw.githubusercontent.com/laomaia/resolve-media-library/main/version.json';
+/**
+ * 更新清单地址，按可靠性排序。
+ *
+ * raw.githubusercontent.com 在国内经常超时或被污染，实测 12 秒不通；
+ * jsDelivr 走国内 CDN，通常 1 秒内响应，所以放第一位。
+ */
+const MANIFEST_URLS = [
+  // jsDelivr CDN（国内最快）
+  'https://cdn.jsdelivr.net/gh/laomaia/resolve-media-library@main/version.json',
+  // GitHub 代理
+  'https://ghproxy.net/https://raw.githubusercontent.com/laomaia/resolve-media-library/main/version.json',
+  // GitHub 官方（国外或代理环境可用）
+  'https://raw.githubusercontent.com/laomaia/resolve-media-library/main/version.json',
+];
 
-const CHECK_TIMEOUT = 8000;
+const DEFAULT_MANIFEST_URL = MANIFEST_URLS[0];
+const FALLBACK_URLS = MANIFEST_URLS.slice(1);
+
+const CHECK_TIMEOUT = 12000;
 
 /** 把 "2.5" / "v2.5" / "2.5.1" 解析成可比较的数字数组 */
 function parseVersion(v) {
@@ -123,13 +138,30 @@ function fetchText(url, timeout = CHECK_TIMEOUT, redirectsLeft = 3) {
  * @returns {Promise<{ok:boolean, hasUpdate?:boolean, remote?:object, error?:string}>}
  */
 async function checkUpdate(currentVersion, opts = {}) {
-  const url = opts.url || DEFAULT_MANIFEST_URL;
+  // 用户显式指定地址时只试那一个；否则按可靠性顺序依次重试
+  const urls = opts.url ? [opts.url] : MANIFEST_URLS;
 
-  let raw;
-  try {
-    raw = await fetchText(url);
-  } catch (err) {
-    return { ok: false, error: (err && err.message) || '无法检查更新' };
+  let raw = null;
+  let lastError = '';
+  const tried = [];
+
+  for (const url of urls) {
+    try {
+      raw = await fetchText(url);
+      break;
+    } catch (err) {
+      lastError = (err && err.message) || '未知错误';
+      tried.push(`${new URL(url).hostname}: ${lastError}`);
+      raw = null;
+    }
+  }
+
+  if (raw === null) {
+    return {
+      ok: false,
+      error: lastError ? `所有地址均失败（${lastError}）` : '无法连接到更新服务器',
+      tried,
+    };
   }
 
   let data;
@@ -160,6 +192,8 @@ async function checkUpdate(currentVersion, opts = {}) {
 
 module.exports = {
   DEFAULT_MANIFEST_URL,
+  MANIFEST_URLS,
+  FALLBACK_URLS,
   parseVersion,
   compareVersion,
   fetchText,

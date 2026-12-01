@@ -1,6 +1,6 @@
 {
-  "version": "2.6",
-  "notes": "修复更新提示\n\n- 更新徽章现在会在已是最新版时自动消失\n- 修复点「有新版本」没反应的问题\n- 设置里新增「检查更新」按钮，可手动检查并显示结果",
+  "version": "2.7",
+  "notes": "修复检查更新超时\n\n国内访问 raw.githubusercontent.com 经常超时（实测 12 秒不通）。\n现在优先走 jsDelivr CDN，实测 0.6 秒完成，并保留两个备用地址自动重试。",
   "downloadUrl": "https://github.com/laomaia/resolve-media-library/releases/latest",
   "publishedAt": "2026-12-02"
 }
