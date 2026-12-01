@@ -31,7 +31,7 @@ const updater = require('./updater');
 const autoinstall = require('./autoinstall');
 
 const PLUGIN_ID = 'com.dsh.mediaimport';
-const PLUGIN_VERSION = '3.7';
+const PLUGIN_VERSION = '3.8';
 
 // ── 全局状态 ──────────────────────────────────────────────────
 let mainWindow = null;
@@ -878,10 +878,37 @@ async function getTagSchema() {
   };
 }
 
-/** 检查更新 */
+/**
+ * 检查更新
+ *
+ * 额外处理：更新装完但还没重启时，磁盘上的版本比内存里的新。
+ * 这种情况下应该提示「请重启达芬奇」，而不是继续报「有新版本」。
+ */
 async function checkUpdate() {
   const res = await updater.checkUpdate(PLUGIN_VERSION);
-  return { ...res, current: PLUGIN_VERSION };
+
+  // 读磁盘上的版本（更新过的文件已经落盘，但内存里还是旧的）
+  let diskVersion = '';
+  try {
+    const mainSrc = await fsp.readFile(path.join(__dirname, 'main.js'), 'utf8');
+    const m = mainSrc.match(/PLUGIN_VERSION\s*=\s*'([^']+)'/);
+    if (m) diskVersion = m[1];
+  } catch {
+    // 忽略
+  }
+
+  const pendingRestart = Boolean(
+    diskVersion && updater.compareVersion(diskVersion, PLUGIN_VERSION) > 0
+  );
+
+  return {
+    ...res,
+    current: PLUGIN_VERSION,
+    diskVersion,
+    pendingRestart,
+    // 已装新版本只差重启时，不再提示「有新版本」
+    hasUpdate: pendingRestart ? false : res.hasUpdate,
+  };
 }
 
 /**
@@ -1007,16 +1034,13 @@ async function applyUpdate(event, version) {
   }
 }
 
-/** 重启插件（关闭窗口，让用户从菜单重新打开） */
-async function restartPlugin() {
-  try {
-    app.relaunch();
-    app.exit(0);
-    return { ok: true };
-  } catch (err) {
-    return { ok: false, error: (err && err.message) || '重启失败' };
-  }
-}
+/**
+ * 重启插件：已废弃
+ *
+ * 之前提供「重启插件」按钮，但它只能重启 Electron 窗口，
+ * 而 main.js 是主进程代码，窗口重启不会重新加载它。
+ * 必须重启整个达芬奇插件才生效，所以这个功能删掉了。
+ */
 
 /** 用系统浏览器打开下载页 */
 /**
@@ -1077,6 +1101,20 @@ async function getAppInfo() {
   };
 }
 
+/** 读取磁盘上的插件版本（与内存中的 PLUGIN_VERSION 对比，判断是否需要重启） */
+async function getDiskVersion() {
+  try {
+    const mainSrc = await fsp.readFile(path.join(__dirname, 'main.js'), 'utf8');
+    const m = mainSrc.match(/PLUGIN_VERSION\s*=\s*'([^']+)'/);
+    if (!m) return { running: PLUGIN_VERSION, disk: PLUGIN_VERSION, pendingRestart: false };
+    const disk = m[1];
+    const pendingRestart = updater.compareVersion(disk, PLUGIN_VERSION) > 0;
+    return { running: PLUGIN_VERSION, disk, pendingRestart };
+  } catch {
+    return { running: PLUGIN_VERSION, disk: PLUGIN_VERSION, pendingRestart: false };
+  }
+}
+
 // ── 窗口 ──────────────────────────────────────────────────────
 function registerIpc() {
   ipcMain.handle('cfg:state', getConfigState);
@@ -1107,7 +1145,7 @@ function registerIpc() {
   ipcMain.handle('app:openDownload', openDownloadPage);
   ipcMain.handle('app:pickDownload', pickDownload);
   ipcMain.handle('app:applyUpdate', applyUpdate);
-  ipcMain.handle('app:restart', restartPlugin);
+  ipcMain.handle('app:diskVersion', getDiskVersion);
   ipcMain.handle('win:toggleOnTop', toggleAlwaysOnTop);
   ipcMain.handle('win:dockRight', dockRight);
 }

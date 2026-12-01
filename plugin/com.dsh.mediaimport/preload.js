@@ -52,7 +52,7 @@ contextBridge.exposeInMainWorld('mediaLibrary', {
   openDownload: (url) => ipcRenderer.invoke('app:openDownload', url),
   pickDownload: () => ipcRenderer.invoke('app:pickDownload'),
   applyUpdate: (version) => ipcRenderer.invoke('app:applyUpdate', version),
-  restartPlugin: () => ipcRenderer.invoke('app:restart'),
+  diskVersion: () => ipcRenderer.invoke('app:diskVersion'),
   onUpdateProgress: (cb) => on('update:progress', cb),
   toggleAlwaysOnTop: (value) => ipcRenderer.invoke('win:toggleOnTop', value),
   dockRight: () => ipcRenderer.invoke('win:dockRight'),

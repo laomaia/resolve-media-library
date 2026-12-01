@@ -948,13 +948,21 @@ async function checkForUpdate(silent = true) {
 
     if (!res.ok) {
       if (!silent) toast(`检查更新失败：${res.error}`, 'err');
-      // 检查失败也要清缓存，避免点了没反应
       updateInfo = null;
       return res;
     }
 
+    // 已装新版本、只差重启 → 不报「有新版本」，改成提示重启
+    if (res.pendingRestart) {
+      updateInfo = null;
+      hideUpdateBadge();
+      if (!silent) {
+        toast(`已安装 v${res.diskVersion}，请重启达芬奇生效`, 'warn');
+      }
+      return res;
+    }
+
     if (!res.hasUpdate) {
-      // 版本相同或本地更新 → 清掉徽章和缓存的更新信息
       updateInfo = null;
       hideUpdateBadge();
       if (!silent) toast(`已是最新版本 v${res.current}`, 'ok');
@@ -1058,14 +1066,16 @@ el.btnUpdateNow.addEventListener('click', async () => {
     el.btnUpdateRestart.style.display = '';
     el.updateTip.style.display = 'block';
     el.updateTip.innerHTML =
-      '更新完成。<br>点「重启插件」立即生效，或手动关闭窗口后从菜单重新打开。';
+      '<b style="color:#e5bb5a">更新已下载安装完成，但需要重启达芬奇才会生效。</b>' +
+      '<br><br>请关闭 DaVinci Resolve 后重新打开，再进入素材库面板。' +
+      '<br>（重启插件窗口不够，必须重启整个达芬奇）';
 
     // 徽章提示改成「需重启」
     if (el.btnUpdate) {
-      el.btnUpdate.textContent = '更新完成，需重启';
+      el.btnUpdate.textContent = '更新完成，需重启达芬奇';
     }
 
-    toast(`已更新到 v${res.version}`, 'ok');
+    toast('更新已安装，请重启达芬奇', 'ok');
   } catch (err) {
     el.updateBar.classList.add('error');
     el.updateProgressText.textContent = `更新异常：${(err && err.message) || err}`;
@@ -1074,9 +1084,11 @@ el.btnUpdateNow.addEventListener('click', async () => {
   }
 });
 
-// 重启插件
+// 已重启 → 仅关闭提示
 el.btnUpdateRestart.addEventListener('click', async () => {
-  await api.restartPlugin();
+  el.updateMask.classList.remove('show');
+  updateInfo = null;
+  hideUpdateBadge();
 });
 
 // 手动下载（备选）
@@ -1145,6 +1157,15 @@ el.btnCheckUpdate.addEventListener('click', async () => {
   if (!res.ok) {
     el.updateStatus.textContent = `✗ 检查失败：${res.error}`;
     el.updateStatus.className = 'update-status err';
+    return;
+  }
+
+  // 已装新版本、只差重启
+  if (res.pendingRestart) {
+    el.updateStatus.textContent = `已安装 v${res.diskVersion}，请重启达芬奇生效`;
+    el.updateStatus.className = 'update-status warn';
+    updateInfo = null;
+    hideUpdateBadge();
     return;
   }
 
