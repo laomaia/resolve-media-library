@@ -417,6 +417,61 @@ body { display: flex; flex-direction: column; }
 .status-filter:hover { color: var(--text); background: rgba(255, 255, 255, 0.06); }
 .status-filter.filtered { color: var(--accent); }
 
+/* ── 更新提示 ── */
+.update-badge {
+  display: inline-flex;
+  align-items: center;
+  background: rgba(63, 185, 80, 0.16);
+  border: 1px solid rgba(63, 185, 80, 0.5);
+  color: #6ede7f;
+  font-family: inherit;
+  font-size: 10.5px;
+  padding: 1px 8px;
+  border-radius: 10px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.12s;
+}
+
+.update-badge:hover { background: rgba(63, 185, 80, 0.28); }
+
+.modal-update { width: 420px; }
+
+.update-version {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+  font-size: 15px;
+  font-family: Consolas, monospace;
+}
+
+.update-cur { color: #7a7a7a; }
+.update-arrow { color: #555; }
+.update-new { color: var(--ok); font-weight: 600; }
+
+.update-notes {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  padding: 10px 12px;
+  font-size: 12px;
+  line-height: 1.7;
+  color: #b8b8b8;
+  white-space: pre-wrap;
+  max-height: 200px;
+  overflow-y: auto;
+  margin-bottom: 12px;
+  user-select: text;
+}
+
+.update-tip {
+  font-size: 11px;
+  color: #6f6f6f;
+  line-height: 1.7;
+  margin-bottom: 12px;
+}
+
 /* ── 状态筛选浮层 ── */
 .popover {
   position: fixed;

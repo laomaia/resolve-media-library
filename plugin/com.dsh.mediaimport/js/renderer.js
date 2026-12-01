@@ -88,6 +88,14 @@ const el = {
   pickerMood: $('pickerMood'),
   pickerStyle: $('pickerStyle'),
   tagHint: $('tagHint'),
+  // 更新
+  btnUpdate: $('btnUpdate'),
+  updateMask: $('updateMask'),
+  btnUpdateClose: $('btnUpdateClose'),
+  btnUpdateGo: $('btnUpdateGo'),
+  updateCurrent: $('updateCurrent'),
+  updateNew: $('updateNew'),
+  updateNotes: $('updateNotes'),
 };
 
 // ── 工具 ──────────────────────────────────────────────────────
@@ -808,6 +816,63 @@ api.onDownloadProgress((p) => {
   setStatus(`下载中 ${Math.round((p.ratio || 0) * 100)}%`);
 });
 
+// ── 自动更新 ──────────────────────────────────────────────────
+let updateInfo = null;
+
+async function checkForUpdate(silent = true) {
+  try {
+    const res = await api.checkUpdate();
+    if (!res.ok) {
+      if (!silent) toast(`检查更新失败：${res.error}`, 'err');
+      return;
+    }
+
+    if (!res.hasUpdate) {
+      if (!silent) toast(`已是最新版本 v${res.current}`, 'ok');
+      return;
+    }
+
+    updateInfo = res;
+    el.btnUpdate.style.display = 'inline-flex';
+    el.btnUpdate.textContent = `新版本 v${res.remote.version}`;
+
+    if (silent) showUpdateDialog(res);
+  } catch (err) {
+    if (!silent) toast(`检查更新失败：${(err && err.message) || err}`, 'err');
+  }
+}
+
+function showUpdateDialog(res) {
+  el.updateCurrent.textContent = `v${res.current}`;
+  el.updateNew.textContent = `v${res.remote.version}`;
+
+  const notes = res.remote.notes || '';
+  el.updateNotes.textContent = notes;
+  el.updateNotes.style.display = notes ? 'block' : 'none';
+
+  el.updateMask.classList.add('show');
+}
+
+el.btnUpdate.addEventListener('click', () => {
+  if (updateInfo) showUpdateDialog(updateInfo);
+});
+
+el.btnUpdateClose.addEventListener('click', () => el.updateMask.classList.remove('show'));
+el.updateMask.addEventListener('click', (e) => {
+  if (e.target === el.updateMask) el.updateMask.classList.remove('show');
+});
+
+el.btnUpdateGo.addEventListener('click', async () => {
+  const url = updateInfo && updateInfo.remote ? updateInfo.remote.downloadUrl : '';
+  const r = await api.openDownload(url);
+  if (r.ok) {
+    el.updateMask.classList.remove('show');
+    toast('已在浏览器中打开下载页', 'ok');
+  } else {
+    toast(`无法打开浏览器：${r.error}`, 'err');
+  }
+});
+
 // ── 启动 ──────────────────────────────────────────────────────
 (async function init() {
   await loadConfig();
@@ -815,7 +880,9 @@ api.onDownloadProgress((p) => {
   await loadItems();
 
   const info = await api.appInfo();
-  el.versionText.textContent = info.resolveConnected ? `达芬奇 ${info.resolveVersion}` : '';
+  el.versionText.textContent = info.resolveConnected
+    ? `v${info.pluginVersion || '?'} · 达芬奇 ${info.resolveVersion}`
+    : `v${info.pluginVersion || '?'}`;
 
   const isLocal = state.config.sourceType !== 'webdav';
   const ready = isLocal
@@ -826,4 +893,7 @@ api.onDownloadProgress((p) => {
     if (ready) await doSync();
     else openSettings();
   }
+
+  // 启动 2 秒后静默检查更新，不阻塞界面
+  setTimeout(() => { checkForUpdate(true); }, 2000);
 })();

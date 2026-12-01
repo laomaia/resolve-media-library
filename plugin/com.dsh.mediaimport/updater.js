@@ -1,0 +1,167 @@
+'use strict';
+
+/**
+ * 自动更新检查
+ *
+ * 从 GitHub 读取 version.json，与本地版本比对。
+ * 只做「检查 + 提示 + 打开下载页」，不做自动替换 ——
+ * 因为插件文件被达芬奇占用，静默覆盖会损坏插件。
+ *
+ * version.json 格式：
+ *   {
+ *     "version": "2.6",
+ *     "notes": "更新说明",
+ *     "downloadUrl": "https://github.com/.../releases/latest",
+ *     "publishedAt": "2026-12-02"
+ *   }
+ */
+
+const https = require('https');
+const http = require('http');
+const { URL } = require('url');
+
+const DEFAULT_MANIFEST_URL =
+  'https://raw.githubusercontent.com/laomaia/resolve-media-library/main/version.json';
+
+const CHECK_TIMEOUT = 8000;
+
+/** 把 "2.5" / "v2.5" / "2.5.1" 解析成可比较的数字数组 */
+function parseVersion(v) {
+  return String(v || '')
+    .replace(/^v/i, '')
+    .trim()
+    .split('.')
+    .map((s) => {
+      const n = parseInt(s.replace(/[^0-9].*$/, ''), 10);
+      return Number.isFinite(n) ? n : 0;
+    });
+}
+
+/**
+ * 比较版本
+ * @returns {number} a>b 返回 1，a<b 返回 -1，相等 0
+ */
+function compareVersion(a, b) {
+  const pa = parseVersion(a);
+  const pb = parseVersion(b);
+  const len = Math.max(pa.length, pb.length, 3);
+
+  for (let i = 0; i < len; i += 1) {
+    const x = pa[i] || 0;
+    const y = pb[i] || 0;
+    if (x > y) return 1;
+    if (x < y) return -1;
+  }
+  return 0;
+}
+
+/** 简单 GET，返回文本 */
+function fetchText(url, timeout = CHECK_TIMEOUT, redirectsLeft = 3) {
+  return new Promise((resolve, reject) => {
+    let parsed;
+    try {
+      parsed = new URL(url);
+    } catch {
+      reject(new Error(`地址无效：${url}`));
+      return;
+    }
+
+    const lib = parsed.protocol === 'https:' ? https : http;
+    const req = lib.get(
+      {
+        protocol: parsed.protocol,
+        hostname: parsed.hostname,
+        port: parsed.port || (parsed.protocol === 'https:' ? 443 : 80),
+        path: `${parsed.pathname}${parsed.search}`,
+        headers: {
+          'User-Agent': 'ResolveMediaLibrary/UpdateCheck',
+          Accept: 'application/json, text/plain, */*',
+          'Cache-Control': 'no-cache',
+        },
+      },
+      (res) => {
+        const status = res.statusCode || 0;
+
+        if ([301, 302, 303, 307, 308].includes(status) && res.headers.location) {
+          res.resume();
+          if (redirectsLeft <= 0) {
+            reject(new Error('重定向次数过多'));
+            return;
+          }
+          const next = new URL(res.headers.location, url).toString();
+          fetchText(next, timeout, redirectsLeft - 1).then(resolve, reject);
+          return;
+        }
+
+        if (status !== 200) {
+          res.resume();
+          reject(new Error(`HTTP ${status}`));
+          return;
+        }
+
+        let body = '';
+        res.setEncoding('utf8');
+        res.on('data', (c) => {
+          body += c;
+          // 防止异常大的响应
+          if (body.length > 256 * 1024) res.destroy(new Error('响应过大'));
+        });
+        res.on('end', () => resolve(body));
+        res.on('error', reject);
+      }
+    );
+
+    req.setTimeout(timeout, () => req.destroy(new Error('检查超时')));
+    req.on('error', reject);
+  });
+}
+
+/**
+ * 检查更新
+ * @param {string} currentVersion 本地版本
+ * @param {object} opts { url?: string }
+ * @returns {Promise<{ok:boolean, hasUpdate?:boolean, remote?:object, error?:string}>}
+ */
+async function checkUpdate(currentVersion, opts = {}) {
+  const url = opts.url || DEFAULT_MANIFEST_URL;
+
+  let raw;
+  try {
+    raw = await fetchText(url);
+  } catch (err) {
+    return { ok: false, error: (err && err.message) || '无法检查更新' };
+  }
+
+  let data;
+  try {
+    data = JSON.parse(raw);
+  } catch {
+    return { ok: false, error: '版本信息格式错误' };
+  }
+
+  if (!data || typeof data.version !== 'string') {
+    return { ok: false, error: '版本信息缺少 version 字段' };
+  }
+
+  const hasUpdate = compareVersion(data.version, currentVersion) > 0;
+
+  return {
+    ok: true,
+    hasUpdate,
+    current: String(currentVersion || ''),
+    remote: {
+      version: data.version,
+      notes: typeof data.notes === 'string' ? data.notes : '',
+      downloadUrl: typeof data.downloadUrl === 'string' ? data.downloadUrl : '',
+      publishedAt: typeof data.publishedAt === 'string' ? data.publishedAt : '',
+    },
+  };
+}
+
+module.exports = {
+  DEFAULT_MANIFEST_URL,
+  parseVersion,
+  compareVersion,
+  fetchText,
+  checkUpdate,
+};

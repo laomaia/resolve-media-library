@@ -26,8 +26,10 @@ const localsource = require('./localsource');
 const tagstore = require('./tagstore');
 const tagSchema = require('./tags');
 const { normalizeTags } = require('./tags');
+const updater = require('./updater');
 
 const PLUGIN_ID = 'com.dsh.mediaimport';
+const PLUGIN_VERSION = '2.5';
 
 // ── 全局状态 ──────────────────────────────────────────────────
 let mainWindow = null;
@@ -874,6 +876,26 @@ async function getTagSchema() {
   };
 }
 
+/** 检查更新 */
+async function checkUpdate() {
+  const res = await updater.checkUpdate(PLUGIN_VERSION);
+  return { ...res, current: PLUGIN_VERSION };
+}
+
+/** 用系统浏览器打开下载页 */
+async function openDownloadPage(_e, url) {
+  const target = url && /^https?:\/\//i.test(url)
+    ? url
+    : 'https://github.com/laomaia/resolve-media-library/releases/latest';
+
+  try {
+    await shell.openExternal(target);
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: (err && err.message) || '无法打开浏览器' };
+  }
+}
+
 async function getAppInfo() {
   const resolve = await getResolve();
   let version = '';
@@ -889,6 +911,7 @@ async function getAppInfo() {
     resolveConnected: Boolean(resolve),
     resolveVersion: version,
     pluginId: PLUGIN_ID,
+    pluginVersion: PLUGIN_VERSION,
     libraryRoot: library ? library.root : '',
   };
 }
@@ -919,6 +942,8 @@ function registerIpc() {
   ipcMain.handle('pool:import', importToPool);
 
   ipcMain.handle('app:info', getAppInfo);
+  ipcMain.handle('app:checkUpdate', checkUpdate);
+  ipcMain.handle('app:openDownload', openDownloadPage);
   ipcMain.handle('win:toggleOnTop', toggleAlwaysOnTop);
   ipcMain.handle('win:dockRight', dockRight);
 }

@@ -48,6 +48,8 @@ contextBridge.exposeInMainWorld('mediaLibrary', {
 
   // 杂项
   appInfo: () => ipcRenderer.invoke('app:info'),
+  checkUpdate: () => ipcRenderer.invoke('app:checkUpdate'),
+  openDownload: (url) => ipcRenderer.invoke('app:openDownload', url),
   toggleAlwaysOnTop: (value) => ipcRenderer.invoke('win:toggleOnTop', value),
   dockRight: () => ipcRenderer.invoke('win:dockRight'),
 });

@@ -77,6 +77,9 @@
     <button id="btnStatusFilter" class="status-filter" title="筛选下载状态">全部</button>
     <span class="divider">·</span>
     <span id="versionText" class="muted"></span>
+    <button id="btnUpdate" class="update-badge" style="display:none" title="有新版本可用">
+      有新版本
+    </button>
   </footer>
 
   <!-- 状态筛选浮层 -->
@@ -190,6 +193,32 @@
   </div>
 
   <div class="toast" id="toast"></div>
+
+  <!-- 更新提示弹窗 -->
+  <div class="modal-mask" id="updateMask">
+    <div class="modal modal-update">
+      <div class="modal-head">
+        <h3>发现新版本</h3>
+        <button id="btnUpdateClose" class="btn btn-sm">以后再说</button>
+      </div>
+      <div class="modal-body">
+        <div class="update-version">
+          <span class="update-cur" id="updateCurrent">v2.5</span>
+          <span class="update-arrow">→</span>
+          <span class="update-new" id="updateNew">v2.6</span>
+        </div>
+        <div class="update-notes" id="updateNotes"></div>
+        <div class="update-tip">
+          点「去下载」会打开浏览器。下载后解压覆盖插件文件夹，重启达芬奇即可。
+          <br>设置和标签不会丢失。
+        </div>
+        <div class="modal-actions">
+          <span class="spacer" style="flex:1"></span>
+          <button id="btnUpdateGo" class="btn btn-primary">去下载</button>
+        </div>
+      </div>
+    </div>
+  </div>
 
   <script src="js/renderer.js"></script>
 </body>

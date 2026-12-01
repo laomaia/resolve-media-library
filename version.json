@@ -1,0 +1,6 @@
+{
+  "version": "2.5",
+  "notes": "首个公开版本\n\n- 四类素材识别：音效 / BGM / 图片 / 视频\n- 图片支持 38 种格式（含 GIF、WebP、HEIC、SVG、DPX、EXR、PSD）\n- BGM 标签系统：情绪 + 风格双维度\n- 拖拽到时间轴，支持任意轨道与时间点\n- 坚果云 WebDAV 直连，按需下载",
+  "downloadUrl": "https://github.com/laomaia/resolve-media-library/releases/latest",
+  "publishedAt": "2026-12-02"
+}
