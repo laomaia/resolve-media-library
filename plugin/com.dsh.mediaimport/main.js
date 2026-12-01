@@ -31,7 +31,7 @@ const updater = require('./updater');
 const autoinstall = require('./autoinstall');
 
 const PLUGIN_ID = 'com.dsh.mediaimport';
-const PLUGIN_VERSION = '4.1';
+const PLUGIN_VERSION = '4.2';
 
 // ── 全局状态 ──────────────────────────────────────────────────
 let mainWindow = null;

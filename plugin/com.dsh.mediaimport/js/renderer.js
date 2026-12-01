@@ -234,8 +234,9 @@ function visibleItems() {
   if (state.status === 'local') list = list.filter((it) => it.status === 'local');
   if (state.status === 'remote') list = list.filter((it) => it.status !== 'local');
 
-  // 标签筛选：必须包含全部选中的标签
-  if (state.activeTags.size > 0) {
+  // 标签筛选：只在 BGM 分类下生效
+  // 标签是 BGM 专属的属性，音效/图片/视频页不该受它影响
+  if (state.type === 'bgm' && state.activeTags.size > 0) {
     list = list.filter((it) => {
       const tags = it.tags || [];
       for (const t of state.activeTags) {
@@ -865,6 +866,8 @@ el.typeTabs.addEventListener('click', (e) => {
   const t = btn.dataset.type;
   if (!t || t === state.type) return;
   state.type = t;
+  // 标签只属于 BGM，切走时必须清空，否则会连带过滤音效/图片/视频
+  state.activeTags.clear();
   stopPlayback();   // 切分类时停掉正在播的，避免列表换了声音还在响
   render();
 });
