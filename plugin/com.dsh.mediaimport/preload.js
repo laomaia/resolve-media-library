@@ -50,6 +50,7 @@ contextBridge.exposeInMainWorld('mediaLibrary', {
   appInfo: () => ipcRenderer.invoke('app:info'),
   checkUpdate: () => ipcRenderer.invoke('app:checkUpdate'),
   openDownload: (url) => ipcRenderer.invoke('app:openDownload', url),
+  pickDownload: () => ipcRenderer.invoke('app:pickDownload'),
   toggleAlwaysOnTop: (value) => ipcRenderer.invoke('win:toggleOnTop', value),
   dockRight: () => ipcRenderer.invoke('win:dockRight'),
 });

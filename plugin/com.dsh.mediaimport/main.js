@@ -29,7 +29,7 @@ const { normalizeTags } = require('./tags');
 const updater = require('./updater');
 
 const PLUGIN_ID = 'com.dsh.mediaimport';
-const PLUGIN_VERSION = '3.1';
+const PLUGIN_VERSION = '3.2';
 
 // ── 全局状态 ──────────────────────────────────────────────────
 let mainWindow = null;
@@ -883,6 +883,31 @@ async function checkUpdate() {
 }
 
 /** 用系统浏览器打开下载页 */
+/**
+ * 选一个可用的下载地址：GitHub 优先，超时或不通时回退 Gitee。
+ *
+ * 不检测具体 zip 是否存在（HEAD 请求可能被 CDN 拒绝），
+ * 只探测 host 是否可达，够用来决定给用户打开哪个链接。
+ */
+async function pickDownload() {
+  const urls = [
+    { name: 'github', url: 'https://github.com/laomaia/resolve-media-library/releases/latest' },
+    { name: 'gitee', url: 'https://gitee.com/laomaing/resolve-media-library/releases' },
+  ];
+
+  for (const item of urls) {
+    try {
+      const ok = await updater.probeHost(item.url, 4000);
+      if (ok) return { ok: true, url: item.url, source: item.name };
+    } catch {
+      // 试下一个
+    }
+  }
+
+  // 都不通也给 GitHub 链接，让用户在浏览器里自己看
+  return { ok: true, url: urls[0].url, source: 'github', fallback: true };
+}
+
 async function openDownloadPage(_e, url) {
   const target = url && /^https?:\/\//i.test(url)
     ? url
@@ -944,6 +969,7 @@ function registerIpc() {
   ipcMain.handle('app:info', getAppInfo);
   ipcMain.handle('app:checkUpdate', checkUpdate);
   ipcMain.handle('app:openDownload', openDownloadPage);
+  ipcMain.handle('app:pickDownload', pickDownload);
   ipcMain.handle('win:toggleOnTop', toggleAlwaysOnTop);
   ipcMain.handle('win:dockRight', dockRight);
 }

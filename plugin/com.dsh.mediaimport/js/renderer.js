@@ -899,33 +899,30 @@ el.updateMask.addEventListener('click', (e) => {
   if (e.target === el.updateMask) el.updateMask.classList.remove('show');
 });
 
+/**
+ * 自动挑选可用的下载地址。
+ * GitHub 优先，不通时回退 Gitee —— 用户不需要自己选。
+ */
+async function pickDownloadUrl(remote) {
+  try {
+    const picked = await api.pickDownload();
+    if (picked && picked.ok && picked.url) return picked.url;
+  } catch {
+    // 探测失败时用清单里的地址
+  }
+  return remote.downloadUrl || '';
+}
+
 el.btnUpdateGo.addEventListener('click', async () => {
-  const url = updateInfo && updateInfo.remote ? updateInfo.remote.downloadUrl : '';
-  const r = await api.openDownload(url);
-  if (r.ok) {
-    el.updateMask.classList.remove('show');
-    toast('已在浏览器中打开 GitHub 下载页', 'ok');
-  } else {
-    toast(`无法打开浏览器：${r.error}`, 'err');
-  }
-});
-
-// Gitee 下载（国内快）
-el.btnUpdateGitee.addEventListener('click', async () => {
   const remote = updateInfo && updateInfo.remote ? updateInfo.remote : null;
-  // 优先用清单里的 downloadUrlGitee，没有就拼 Gitee 发行版地址
-  let url = remote && remote.downloadUrlGitee ? remote.downloadUrlGitee : '';
 
-  if (!url && remote && remote.version) {
-    const ver = remote.version.startsWith('v') ? remote.version : `v${remote.version}`;
-    url = `https://gitee.com/laomaing/resolve-media-library/releases/download/${ver}/resolve-media-library-${ver}.zip`;
-  }
-  if (!url) url = 'https://gitee.com/laomaing/resolve-media-library/releases';
+  // 自动挑选可用的下载地址：GitHub 优先，不通时回退 Gitee
+  const url = remote ? await pickDownloadUrl(remote) : '';
 
   const r = await api.openDownload(url);
   if (r.ok) {
     el.updateMask.classList.remove('show');
-    toast('已在浏览器中打开 Gitee 下载页', 'ok');
+    toast('已在浏览器中打开下载页', 'ok');
   } else {
     toast(`无法打开浏览器：${r.error}`, 'err');
   }

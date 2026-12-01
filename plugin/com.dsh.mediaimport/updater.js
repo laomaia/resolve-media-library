@@ -235,6 +235,54 @@ async function checkUpdate(currentVersion, opts = {}) {
   };
 }
 
+/**
+ * 探测某个 URL 的主机是否可达（只建连，不读内容）
+ * @returns {Promise<boolean>}
+ */
+function probeHost(url, timeout = 4000) {
+  return new Promise((resolve) => {
+    let parsed;
+    try {
+      parsed = new URL(url);
+    } catch {
+      resolve(false);
+      return;
+    }
+
+    const lib = parsed.protocol === 'https:' ? https : http;
+    let settled = false;
+
+    const done = (ok) => {
+      if (settled) return;
+      settled = true;
+      resolve(ok);
+    };
+
+    const req = lib.request(
+      {
+        protocol: parsed.protocol,
+        hostname: parsed.hostname,
+        port: parsed.port || (parsed.protocol === 'https:' ? 443 : 80),
+        path: parsed.pathname || '/',
+        method: 'HEAD',
+        headers: { 'User-Agent': 'ResolveMediaLibrary/UpdateCheck' },
+      },
+      (res) => {
+        // 任何 HTTP 响应都说明主机可达
+        res.resume();
+        done(true);
+      }
+    );
+
+    req.setTimeout(timeout, () => {
+      req.destroy();
+      done(false);
+    });
+    req.on('error', () => done(false));
+    req.end();
+  });
+}
+
 module.exports = {
   DEFAULT_MANIFEST_URL,
   MANIFEST_URLS,
@@ -242,5 +290,6 @@ module.exports = {
   parseVersion,
   compareVersion,
   fetchText,
+  probeHost,
   checkUpdate,
 };
