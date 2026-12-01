@@ -1,7 +1,7 @@
 {
-  "version": "3.0",
-  "notes": "更新源改为 GitHub 优先\n\n检测顺序：GitHub 代理 → GitHub 官方 → jsDelivr → Gitee → Gitee raw。\nGitHub 可用时走 GitHub；超时或不通时自动回退 Gitee。\n\n发现新版本时立即返回（实测 0.8 秒），不再等待其余地址。\n同时比较多个源，取版本号最高的那份，避免镜像缓存旧版本造成误判。",
+  "version": "3.1",
+  "notes": "更新提示提供两个下载渠道\n\n发现新版本后可选：\n- Gitee 下载（国内直连，实测 0.3 秒）\n- GitHub 下载（国外或代理环境更快）\n\n检测更新仍是 GitHub 优先，超时回退 Gitee。",
   "downloadUrl": "https://github.com/laomaia/resolve-media-library/releases/latest",
-  "downloadUrlGitee": "https://gitee.com/laomaing/resolve-media-library/attach_files",
+  "downloadUrlGitee": "https://gitee.com/laomaing/resolve-media-library/releases",
   "publishedAt": "2026-12-02"
 }

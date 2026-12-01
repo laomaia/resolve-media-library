@@ -93,6 +93,7 @@ const el = {
   updateMask: $('updateMask'),
   btnUpdateClose: $('btnUpdateClose'),
   btnUpdateGo: $('btnUpdateGo'),
+  btnUpdateGitee: $('btnUpdateGitee'),
   updateCurrent: $('updateCurrent'),
   updateNew: $('updateNew'),
   updateNotes: $('updateNotes'),
@@ -903,7 +904,28 @@ el.btnUpdateGo.addEventListener('click', async () => {
   const r = await api.openDownload(url);
   if (r.ok) {
     el.updateMask.classList.remove('show');
-    toast('已在浏览器中打开下载页', 'ok');
+    toast('已在浏览器中打开 GitHub 下载页', 'ok');
+  } else {
+    toast(`无法打开浏览器：${r.error}`, 'err');
+  }
+});
+
+// Gitee 下载（国内快）
+el.btnUpdateGitee.addEventListener('click', async () => {
+  const remote = updateInfo && updateInfo.remote ? updateInfo.remote : null;
+  // 优先用清单里的 downloadUrlGitee，没有就拼 Gitee 发行版地址
+  let url = remote && remote.downloadUrlGitee ? remote.downloadUrlGitee : '';
+
+  if (!url && remote && remote.version) {
+    const ver = remote.version.startsWith('v') ? remote.version : `v${remote.version}`;
+    url = `https://gitee.com/laomaing/resolve-media-library/releases/download/${ver}/resolve-media-library-${ver}.zip`;
+  }
+  if (!url) url = 'https://gitee.com/laomaing/resolve-media-library/releases';
+
+  const r = await api.openDownload(url);
+  if (r.ok) {
+    el.updateMask.classList.remove('show');
+    toast('已在浏览器中打开 Gitee 下载页', 'ok');
   } else {
     toast(`无法打开浏览器：${r.error}`, 'err');
   }
