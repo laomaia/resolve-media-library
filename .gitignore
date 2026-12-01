@@ -28,3 +28,6 @@ Thumbs.db
 .vscode/
 .idea/
 *.swp
+
+# 本地工具（gh CLI 及其配置）
+tools/
