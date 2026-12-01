@@ -88,6 +88,90 @@ async function testAsync(name, fn) {
     assert.strictEqual(m.kindOf('C.PNG'), 'image');
   });
 
+  console.log('\n== 目录优先判定 ==');
+
+  test('音效目录下的音频一律判为音效', () => {
+    assert.strictEqual(m.typeOf('whoosh.mp3', '音效/转场'), 'audio');
+    assert.strictEqual(m.typeOf('boom.wav', '音效/拟音'), 'audio');
+    assert.strictEqual(m.typeOf('door.mp3', '音效'), 'audio');
+  });
+
+  test('目录优先于文件名（关键行为）', () => {
+    // 文件名含 bgm，但目录是音效 → 音效
+    assert.strictEqual(m.typeOf('bgm01.mp3', '音效/转场'), 'audio');
+    // 文件名没有 bgm 字样，但目录是 BGM → BGM
+    assert.strictEqual(m.typeOf('track01.mp3', 'BGM/轻快'), 'bgm');
+  });
+
+  test('BGM 目录的多种写法', () => {
+    assert.strictEqual(m.typeOf('a.mp3', 'BGM'), 'bgm');
+    assert.strictEqual(m.typeOf('b.mp3', '音乐/悲伤'), 'bgm');
+    assert.strictEqual(m.typeOf('c.mp3', 'Music/Chill'), 'bgm');
+    assert.strictEqual(m.typeOf('d.mp3', '配乐'), 'bgm');
+    assert.strictEqual(m.typeOf('e.mp3', 'ost'), 'bgm');
+  });
+
+  test('音效目录的多种写法', () => {
+    assert.strictEqual(m.typeOf('a.wav', '音效库'), 'audio');
+    assert.strictEqual(m.typeOf('b.wav', 'SFX'), 'audio');
+    assert.strictEqual(m.typeOf('c.wav', 'Sound Effects'), 'audio');
+    assert.strictEqual(m.typeOf('d.wav', 'foley'), 'audio');
+  });
+
+  test('图片与视频目录', () => {
+    assert.strictEqual(m.typeOf('logo.png', '图片'), 'image');
+    assert.strictEqual(m.typeOf('photo.jpg', 'Photos/2024'), 'image');
+    assert.strictEqual(m.typeOf('clip.mp4', '视频/绿幕'), 'video');
+    assert.strictEqual(m.typeOf('a.mov', 'footage'), 'video');
+  });
+
+  test('目录不在表里 → 回退文件名判断', () => {
+    // 无关键词 → 音效
+    assert.strictEqual(m.typeOf('random.mp3', '待整理'), 'audio');
+    // 文件名含 bgm → BGM
+    assert.strictEqual(m.typeOf('bgm_unknown.mp3', '待整理'), 'bgm');
+    assert.strictEqual(m.typeOf('music_x.mp3', '杂项'), 'bgm');
+  });
+
+  test('根目录无目录 → 回退文件名判断', () => {
+    assert.strictEqual(m.typeOf('bgm_root.mp3', ''), 'bgm');
+    assert.strictEqual(m.typeOf('plain.mp3', ''), 'audio');
+  });
+
+  test('目录关键词用包含匹配', () => {
+    // 「我的音效库」包含「音效」
+    assert.strictEqual(m.typeOf('a.mp3', '我的音效库'), 'audio');
+    // 「BGM收藏」包含「bgm」
+    assert.strictEqual(m.typeOf('b.mp3', 'BGM收藏'), 'bgm');
+    // 「音效-2024」包含「音效」
+    assert.strictEqual(m.typeOf('c.wav', '音效-2024'), 'audio');
+  });
+
+  test('只看第一层，子目录不参与判定', () => {
+    // 第一层是「音乐」→ BGM，即使子目录叫「音效」
+    assert.strictEqual(m.typeOf('x.mp3', '音乐/音效'), 'bgm');
+    // 第一层是「音效」→ 音效
+    assert.strictEqual(m.typeOf('y.mp3', '音效/音乐'), 'audio');
+  });
+
+  test('目录与扩展名冲突时以扩展名为准', () => {
+    // 图片目录里放视频 → 按视频
+    assert.strictEqual(m.typeOf('a.mp4', '图片'), 'video');
+    // 视频目录里放图片 → 按图片
+    assert.strictEqual(m.typeOf('b.png', '视频'), 'image');
+    // 音效目录里放 png → 按图片
+    assert.strictEqual(m.typeOf('c.png', '音效'), 'image');
+  });
+
+  test('typeByDirectory 直接调用', () => {
+    assert.strictEqual(m.typeByDirectory('音效'), 'audio');
+    assert.strictEqual(m.typeByDirectory('BGM'), 'bgm');
+    assert.strictEqual(m.typeByDirectory('图片'), 'image');
+    assert.strictEqual(m.typeByDirectory('视频'), 'video');
+    assert.strictEqual(m.typeByDirectory('随便什么'), null);
+    assert.strictEqual(m.typeByDirectory(''), null);
+  });
+
   console.log('\n== BGM 识别 ==');
 
   test('英文关键词', () => {
@@ -123,9 +207,11 @@ async function testAsync(name, fn) {
     assert.strictEqual(m.typeOf('music_cover.png'), 'image');
   });
 
-  test('文件名优先于目录', () => {
-    // 目录是「音乐」，但文件名明显是音效 → 仍按文件名判 BGM（文件名优先）
-    assert.strictEqual(m.typeOf('bgm_intro.mp3', '音效'), 'bgm');
+  test('目录优先于文件名（新规则，取代旧的「文件名优先」）', () => {
+    // 文件名像 BGM，但目录是「音效」→ 按目录判为音效
+    assert.strictEqual(m.typeOf('bgm_intro.mp3', '音效'), 'audio');
+    // 文件名无特征，目录是「音乐」→ 按目录判为 BGM
+    assert.strictEqual(m.typeOf('plain.mp3', '音乐'), 'bgm');
   });
 
   console.log('\n== 统计 ==');

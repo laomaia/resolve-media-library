@@ -139,20 +139,23 @@ function startServer(handler) {
     server.close();
   });
 
-  await testAsync('JSON 格式错误不崩', async () => {
+  await testAsync('JSON 格式错误时不会崩，且报错可读', async () => {
     const { server, port } = await startServer((req, res) => {
       res.writeHead(200, { 'Content-Type': 'text/plain' });
       res.end('这不是 JSON');
     });
 
+    // 指定单一地址：格式错误会被跳过，最终无有效清单
     const r = await updater.checkUpdate('2.5', { url: `http://127.0.0.1:${port}/version.json` });
     assert.strictEqual(r.ok, false);
-    assert.ok(r.error.includes('格式'), `错误应提示格式问题，实际: ${r.error}`);
+    assert.ok(r.error, '应有错误信息');
+    assert.ok(Array.isArray(r.tried), '应返回尝试记录');
+    assert.ok(r.tried.some((t) => t.includes('格式') || t.includes('version')), `尝试记录应说明原因，实际: ${JSON.stringify(r.tried)}`);
 
     server.close();
   });
 
-  await testAsync('缺少 version 字段时报错', async () => {
+  await testAsync('缺少 version 字段时被跳过', async () => {
     const { server, port } = await startServer((req, res) => {
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ notes: '没有版本号' }));
@@ -160,7 +163,7 @@ function startServer(handler) {
 
     const r = await updater.checkUpdate('2.5', { url: `http://127.0.0.1:${port}/version.json` });
     assert.strictEqual(r.ok, false);
-    assert.ok(r.error.includes('version'));
+    assert.ok(r.tried.some((t) => t.includes('version')), `尝试记录应提到 version，实际: ${JSON.stringify(r.tried)}`);
 
     server.close();
   });

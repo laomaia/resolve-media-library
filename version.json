@@ -1,6 +1,6 @@
 {
-  "version": "3.2",
-  "notes": "下载源自动选择\n\n不需要手动选。检测更新时 GitHub 优先，超时自动回退 Gitee。\n点「去下载」时同样自动探测：GitHub 通就用 GitHub，不通就打开 Gitee。",
+  "version": "3.3",
+  "notes": "按目录名判定素材类型\n\n现在优先看文件的【第一层目录名】：\n- 音效/ sfx/ sound/ foley → 音效\n- BGM/ 音乐/ music/ 配乐/ ost → BGM\n- 图片/ image/ photo → 图片\n- 视频/ video/ footage → 视频\n\n目录没命中时，回退到原来的文件名关键词判断。\n\n好处：文件放进哪个目录就是哪个类型，改名不影响分类。",
   "downloadUrl": "https://github.com/laomaia/resolve-media-library/releases/latest",
   "publishedAt": "2026-12-02"
 }
