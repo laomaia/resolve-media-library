@@ -210,13 +210,22 @@
           <span class="update-new" id="updateNew">v2.6</span>
         </div>
         <div class="update-notes" id="updateNotes"></div>
-        <div class="update-tip">
-          下载后解压覆盖插件文件夹，重启达芬奇即可。
+
+        <div class="update-progress" id="updateProgress" style="display:none">
+          <div class="progress-track"><div class="progress-fill" id="updateBar"></div></div>
+          <div class="update-progress-text" id="updateProgressText"></div>
+        </div>
+
+        <div class="update-tip" id="updateTip">
+          点击「立即更新」，插件会自动下载并安装，装完重启达芬奇即可。
           <br>设置和标签不会丢失。
         </div>
+
         <div class="modal-actions">
           <span class="spacer" style="flex:1"></span>
-          <button id="btnUpdateGo" class="btn btn-primary">去下载</button>
+          <button id="btnUpdateGo" class="btn">手动下载</button>
+          <button id="btnUpdateNow" class="btn btn-primary">立即更新</button>
+          <button id="btnUpdateRestart" class="btn btn-primary" style="display:none">重启插件</button>
         </div>
       </div>
     </div>

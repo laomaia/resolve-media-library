@@ -13,6 +13,7 @@
 const { app, BrowserWindow, ipcMain, dialog, shell, safeStorage, nativeImage, Menu } = require('electron');
 const path = require('path');
 const fs = require('fs');
+const { URL } = require('url');
 const fsp = fs.promises;
 
 const WorkflowIntegration = require('./WorkflowIntegration.node');
@@ -27,9 +28,10 @@ const tagstore = require('./tagstore');
 const tagSchema = require('./tags');
 const { normalizeTags } = require('./tags');
 const updater = require('./updater');
+const autoinstall = require('./autoinstall');
 
 const PLUGIN_ID = 'com.dsh.mediaimport';
-const PLUGIN_VERSION = '3.4';
+const PLUGIN_VERSION = '3.5';
 
 // ── 全局状态 ──────────────────────────────────────────────────
 let mainWindow = null;
@@ -882,6 +884,140 @@ async function checkUpdate() {
   return { ...res, current: PLUGIN_VERSION };
 }
 
+/**
+ * 自动下载并安装更新
+ *
+ * 依次尝试 GitHub → GitHub 代理 → Gitee，第一个成功的就用。
+ * 安装时跳过被占用的 .node 文件，装完提示用户重启达芬奇。
+ */
+async function applyUpdate(event, version) {
+  const send = (payload) => {
+    try {
+      event.sender.send('update:progress', payload);
+    } catch {
+      // 忽略
+    }
+  };
+
+  const tmpRoot = path.join(app.getPath('temp'), `resolve-media-update-${Date.now()}`);
+  const zipPath = path.join(tmpRoot, 'update.zip');
+  const extractDir = path.join(tmpRoot, 'extracted');
+  const installDir = __dirname; // 当前插件所在目录
+
+  const cleanup = async () => {
+    try {
+      await fsp.rm(tmpRoot, { recursive: true, force: true });
+    } catch {
+      // 忽略
+    }
+  };
+
+  try {
+    await fsp.mkdir(tmpRoot, { recursive: true });
+
+    // ── 1. 下载 ──
+    const urls = autoinstall.buildAssetUrls(version);
+    let downloaded = null;
+    const failures = [];
+
+    for (const url of urls) {
+      const host = (() => {
+        try {
+          return new URL(url).hostname;
+        } catch {
+          return url;
+        }
+      })();
+
+      send({ phase: 'download', host, status: 'trying' });
+
+      try {
+        const res = await autoinstall.downloadTo(url, zipPath, {
+          timeout: 90000,
+          onProgress: (p) => {
+            send({ phase: 'download', host, status: 'progress', ratio: p.ratio, received: p.received, total: p.total });
+          },
+        });
+        downloaded = { url, host, size: res.size };
+        send({ phase: 'download', host, status: 'done', size: res.size });
+        break;
+      } catch (err) {
+        failures.push(`${host}: ${(err && err.message) || '失败'}`);
+        send({ phase: 'download', host, status: 'failed', error: (err && err.message) || '失败' });
+      }
+    }
+
+    if (!downloaded) {
+      await cleanup();
+      return { ok: false, error: `下载失败：${failures.join('；')}` };
+    }
+
+    // ── 2. 解压 ──
+    send({ phase: 'extract' });
+    await autoinstall.extractZip(zipPath, extractDir);
+
+    const srcDir = await autoinstall.findPluginDir(extractDir);
+
+    // 校验新版本号，防止装错包
+    let newVersion = '';
+    try {
+      const mainSrc = await fsp.readFile(path.join(srcDir, 'main.js'), 'utf8');
+      const m = mainSrc.match(/PLUGIN_VERSION\s*=\s*'([^']+)'/);
+      if (m) newVersion = m[1];
+    } catch {
+      // 忽略
+    }
+
+    if (newVersion && newVersion !== String(version).replace(/^v/i, '')) {
+      await cleanup();
+      return { ok: false, error: `版本校验失败：期望 ${version}，包内是 ${newVersion}` };
+    }
+
+    // ── 3. 备份 ──
+    send({ phase: 'backup' });
+    const backupRoot = path.join(app.getPath('userData'), 'update-backups');
+    const backup = await autoinstall.backupDir(installDir, backupRoot);
+
+    // ── 4. 安装 ──
+    send({ phase: 'install' });
+    const result = await autoinstall.installFiles(srcDir, installDir);
+
+    await cleanup();
+
+    send({
+      phase: 'done',
+      copied: result.copied,
+      skipped: result.skipped,
+      version: newVersion || String(version),
+      backup: backup.ok ? backup.path : '',
+    });
+
+    return {
+      ok: true,
+      version: newVersion || String(version),
+      copied: result.copied,
+      skipped: result.skipped,
+      backup: backup.ok ? backup.path : '',
+      source: downloaded.host,
+    };
+  } catch (err) {
+    await cleanup();
+    send({ phase: 'error', error: (err && err.message) || '安装失败' });
+    return { ok: false, error: (err && err.message) || '安装失败' };
+  }
+}
+
+/** 重启插件（关闭窗口，让用户从菜单重新打开） */
+async function restartPlugin() {
+  try {
+    app.relaunch();
+    app.exit(0);
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: (err && err.message) || '重启失败' };
+  }
+}
+
 /** 用系统浏览器打开下载页 */
 /**
  * 选一个可用的下载地址：GitHub 优先，超时或不通时回退 Gitee。
@@ -970,6 +1106,8 @@ function registerIpc() {
   ipcMain.handle('app:checkUpdate', checkUpdate);
   ipcMain.handle('app:openDownload', openDownloadPage);
   ipcMain.handle('app:pickDownload', pickDownload);
+  ipcMain.handle('app:applyUpdate', applyUpdate);
+  ipcMain.handle('app:restart', restartPlugin);
   ipcMain.handle('win:toggleOnTop', toggleAlwaysOnTop);
   ipcMain.handle('win:dockRight', dockRight);
 }

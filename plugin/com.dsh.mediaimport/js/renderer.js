@@ -93,7 +93,12 @@ const el = {
   updateMask: $('updateMask'),
   btnUpdateClose: $('btnUpdateClose'),
   btnUpdateGo: $('btnUpdateGo'),
-  btnUpdateGitee: $('btnUpdateGitee'),
+  btnUpdateNow: $('btnUpdateNow'),
+  btnUpdateRestart: $('btnUpdateRestart'),
+  updateProgress: $('updateProgress'),
+  updateBar: $('updateBar'),
+  updateProgressText: $('updateProgressText'),
+  updateTip: $('updateTip'),
   updateCurrent: $('updateCurrent'),
   updateNew: $('updateNew'),
   updateNotes: $('updateNotes'),
@@ -939,6 +944,67 @@ async function pickDownloadUrl(remote) {
   return remote.downloadUrl || '';
 }
 
+// 立即更新：自动下载 + 安装
+el.btnUpdateNow.addEventListener('click', async () => {
+  if (!updateInfo || !updateInfo.remote) return;
+
+  const version = updateInfo.remote.version;
+
+  el.btnUpdateNow.disabled = true;
+  el.btnUpdateNow.textContent = '更新中…';
+  el.btnUpdateGo.style.display = 'none';
+  el.updateProgress.style.display = 'block';
+  el.updateTip.style.display = 'none';
+  el.updateBar.style.width = '0%';
+  el.updateBar.className = 'progress-fill';
+  el.updateProgressText.textContent = '准备下载…';
+
+  try {
+    const res = await api.applyUpdate(version);
+
+    if (!res.ok) {
+      el.updateBar.classList.add('error');
+      el.updateProgressText.textContent = `更新失败：${res.error}`;
+      el.btnUpdateNow.disabled = false;
+      el.btnUpdateNow.textContent = '重试';
+      el.btnUpdateGo.style.display = '';
+      toast(`更新失败：${res.error}`, 'err');
+      return;
+    }
+
+    // 成功
+    el.updateBar.style.width = '100%';
+    el.updateBar.classList.add('done');
+    el.updateProgressText.textContent =
+      `已更新到 v${res.version}（${res.copied} 个文件）` +
+      (res.skipped && res.skipped.length ? `，跳过 ${res.skipped.length} 个占用中的文件` : '');
+
+    el.btnUpdateNow.style.display = 'none';
+    el.btnUpdateRestart.style.display = '';
+    el.updateTip.style.display = 'block';
+    el.updateTip.innerHTML =
+      '更新完成。<br>点「重启插件」立即生效，或手动关闭窗口后从菜单重新打开。';
+
+    // 徽章提示改成「需重启」
+    if (el.btnUpdate) {
+      el.btnUpdate.textContent = '更新完成，需重启';
+    }
+
+    toast(`已更新到 v${res.version}`, 'ok');
+  } catch (err) {
+    el.updateBar.classList.add('error');
+    el.updateProgressText.textContent = `更新异常：${(err && err.message) || err}`;
+    el.btnUpdateNow.disabled = false;
+    el.btnUpdateNow.textContent = '重试';
+  }
+});
+
+// 重启插件
+el.btnUpdateRestart.addEventListener('click', async () => {
+  await api.restartPlugin();
+});
+
+// 手动下载（备选）
 el.btnUpdateGo.addEventListener('click', async () => {
   const remote = updateInfo && updateInfo.remote ? updateInfo.remote : null;
 
@@ -947,10 +1013,50 @@ el.btnUpdateGo.addEventListener('click', async () => {
 
   const r = await api.openDownload(url);
   if (r.ok) {
-    el.updateMask.classList.remove('show');
     toast('已在浏览器中打开下载页', 'ok');
   } else {
     toast(`无法打开浏览器：${r.error}`, 'err');
+  }
+});
+
+// 更新进度事件
+api.onUpdateProgress(async (p) => {
+  if (!p) return;
+
+  if (p.phase === 'download') {
+    if (p.status === 'trying') {
+      el.updateProgressText.textContent = `正在从 ${p.host} 下载…`;
+    } else if (p.status === 'progress') {
+      const pct = Math.round((p.ratio || 0) * 100);
+      el.updateBar.style.width = `${pct}%`;
+      el.updateProgressText.textContent = `下载中 ${pct}%（${Math.round((p.received || 0) / 1024)} KB）· ${p.host}`;
+    } else if (p.status === 'failed') {
+      el.updateProgressText.textContent = `${p.host} 失败，尝试下一个源…`;
+    }
+    return;
+  }
+
+  if (p.phase === 'extract') {
+    el.updateBar.style.width = '60%';
+    el.updateProgressText.textContent = '正在解压…';
+    return;
+  }
+
+  if (p.phase === 'backup') {
+    el.updateBar.style.width = '75%';
+    el.updateProgressText.textContent = '正在备份旧版本…';
+    return;
+  }
+
+  if (p.phase === 'install') {
+    el.updateBar.style.width = '90%';
+    el.updateProgressText.textContent = '正在安装…';
+    return;
+  }
+
+  if (p.phase === 'error') {
+    el.updateBar.classList.add('error');
+    el.updateProgressText.textContent = `失败：${p.error}`;
   }
 });
 
