@@ -1,6 +1,6 @@
 {
-  "version": "3.5",
-  "notes": "一键自动更新\n\n发现新版本后点「立即更新」，插件自己下载并安装：\n- 自动尝试 GitHub → GitHub 代理 → Gitee，哪个通用哪个\n- 下载、解压、备份旧版、替换文件全部自动完成\n- 装完点「重启插件」立即生效\n\n不再需要手动去官网下载解压。设置和标签不会丢失。",
+  "version": "3.6",
+  "notes": "自动更新体验优化\n\n这次更新主要验证自动更新流程：\n\n- 更新提示窗口更清晰，显示下载源和进度\n- 下载失败自动切换下一个源，不中断\n- 安装完成显示「重启插件」按钮\n- 更新前自动备份旧版本到 update-backups 目录\n\n如果你看到这条说明并成功更新，说明自动更新工作正常。",
   "downloadUrl": "https://github.com/laomaia/resolve-media-library/releases/latest",
   "publishedAt": "2026-12-02"
 }
