@@ -26,7 +26,6 @@ const state = {
   keyword: '',
   downloading: new Map(),
   syncing: false,
-  playing: null,
   sourceType: 'local',
   // 标签
   tagSchema: { dimensions: [] },
@@ -200,6 +199,8 @@ async function loadItems() {
   const res = await api.list();
   state.items = res.items || [];
   state.stats = res.stats || {};
+  // 列表重绘后旧卡片节点会失效，先停掉播放免得声音继续
+  if (typeof stopPlayback === 'function') stopPlayback();
   render();
 }
 
@@ -527,49 +528,117 @@ async function ensureLocal(it) {
 
 // ── 试听 ──────────────────────────────────────────────────────
 
+/**
+ * 全局唯一的播放器
+ *
+ * 之前每个 Audio 实例散落各处，快速点击会创建多个同时播放的实例。
+ * 现在所有播放都经过这里，任何时刻最多只有一个在响。
+ */
+const player = {
+  audio: null,      // 当前 Audio 实例
+  path: '',         // 当前播放的素材路径
+  card: null,       // 当前对应的卡片
+  token: 0,         // 递增编号，用来丢弃过期的 play() 回调
+
+  /** 彻底停掉当前播放，并清理旧实例 */
+  stopAll() {
+    this.token += 1; // 让所有未完成的 play() 回调失效
+
+    if (this.audio) {
+      try {
+        this.audio.pause();
+        this.audio.onended = null;
+        this.audio.onerror = null;
+        this.audio.removeAttribute('src');
+        this.audio.load(); // 释放底层资源
+      } catch {
+        // 忽略
+      }
+    }
+
+    if (this.card) setCardPlaying(this.card, false);
+
+    this.audio = null;
+    this.path = '';
+    this.card = null;
+  },
+};
+
 /** 把一张卡片的播放外观设为「播放中」或「正常」 */
 function setCardPlaying(card, playing) {
-  if (!card) return;
+  if (!card || !card.isConnected) return;
   card.classList.toggle('playing', playing);
   const icon = card.querySelector('.pb-icon');
   if (icon) icon.textContent = playing ? '❚❚' : '▶';
 }
 
+/**
+ * 播放 / 停止某个素材
+ *
+ * 快速连点的行为：
+ *  - 同一张卡片：播放 ↔ 停止来回切换，绝不叠加
+ *  - 不同卡片：停止旧的，播放新的
+ */
 function playItem(it, card) {
   // 点的是正在播放的那张 → 停止
-  if (state.playing) {
-    const prev = state.playing;
-    prev.audio.pause();
-    setCardPlaying(prev.card, false);
-
-    if (prev.path === it.path) {
-      state.playing = null;
-      setStatus('就绪');
-      return;
-    }
+  if (player.path === it.path && player.audio) {
+    player.stopAll();
+    setStatus('就绪');
+    return;
   }
 
-  const audio = new Audio(`file://${it.localPath.replace(/\\/g, '/')}`);
+  // 不管之前播的是哪个，先彻底停掉
+  player.stopAll();
 
-  const stop = () => {
-    setCardPlaying(card, false);
-    if (state.playing && state.playing.path === it.path) state.playing = null;
-  };
+  // 本次播放的唯一编号，用于丢弃过期回调
+  const myToken = player.token;
+
+  const audio = new Audio(`file://${it.localPath.replace(/\\/g, '/')}`);
+  audio.preload = 'auto';
 
   audio.addEventListener('ended', () => {
-    stop();
+    if (player.token !== myToken) return;
+    player.stopAll();
     setStatus('就绪');
   });
+
   audio.addEventListener('error', () => {
-    stop();
+    if (player.token !== myToken) return;
+    player.stopAll();
     toast('无法播放这个文件', 'err');
   });
 
+  player.audio = audio;
+  player.path = it.path;
+  player.card = card;
+
   audio.play().then(() => {
+    // 播放期间又被点了别的 → 立即停掉这个迟到的实例
+    if (player.token !== myToken) {
+      try {
+        audio.pause();
+        audio.removeAttribute('src');
+        audio.load();
+      } catch {
+        // 忽略
+      }
+      return;
+    }
     setCardPlaying(card, true);
-    state.playing = { path: it.path, audio, card };
     setStatus(`正在播放：${it.name}`, 'playing');
-  }).catch(() => toast('播放失败', 'err'));
+  }).catch((err) => {
+    if (player.token !== myToken) return;
+    player.stopAll();
+    // 快速连点时 pause() 会导致 play() 被中断，这不算错误
+    const msg = (err && err.name) || '';
+    if (msg !== 'AbortError') toast('播放失败', 'err');
+  });
+}
+
+/** 停掉所有播放（切换分类、刷新列表、关闭窗口时调用） */
+function stopPlayback() {
+  player.stopAll();
+  setStatus('就绪');
 }
 
 // ── 设置 ──────────────────────────────────────────────────────
@@ -786,7 +855,13 @@ el.typeTabs.addEventListener('click', (e) => {
   const t = btn.dataset.type;
   if (!t || t === state.type) return;
   state.type = t;
+  stopPlayback();   // 切分类时停掉正在播的，避免列表换了声音还在响
   render();
+});
+
+// 窗口关闭 / 刷新前停掉播放，避免后台残留声音
+window.addEventListener('beforeunload', () => {
+  player.stopAll();
 });
 
 el.searchInput.addEventListener('input', () => {
