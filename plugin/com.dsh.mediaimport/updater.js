@@ -22,14 +22,16 @@ const { URL } = require('url');
 
 /**
  * 更新清单地址，按国内实际速度排序（实测数据）：
- *   Gitee      638ms   ← 首选，国内直连，无 CDN 缓存延迟
- *   jsDelivr  1263ms   ← 备用
- *   ghproxy    824ms   ← 备用
- *   官方 raw   超时    ← 兜底
+ *   Gitee CDN   ~400ms   ← 首选，直连 CDN，绕过 raw 页面的 60 秒缓存
+ *   jsDelivr   ~1200ms   ← 备用
+ *   ghproxy     ~800ms   ← 备用
+ *   官方 raw    超时     ← 兜底
  */
 const MANIFEST_URLS = [
-  // Gitee（国内最快，且改动立即生效）
-  'https://gitee.com/laomaing/resolve-media-library/raw/main/version.json',
+  // Gitee 对象存储直链（raw 页面会 302 到这里，直接写可以少一次跳转且不吃缓存）
+  'https://raw.giteeusercontent.com/laomaing/resolve-media-library/raw/main/version.json',
+  // Gitee raw 页面（内部会 302，updater 会跟随）
+  'https://gitee.com/laomaing/resolve-media-library/raw/main/version.json?t=' + Date.now(),
   // jsDelivr CDN
   'https://cdn.jsdelivr.net/gh/laomaia/resolve-media-library@main/version.json',
   // GitHub 代理

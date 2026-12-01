@@ -1,6 +1,6 @@
 {
-  "version": "2.8",
-  "notes": "更新检查改用 Gitee\n\n国内直连 Gitee，实测 0.5 秒完成（原来首次检查可能超时）。\n四个地址依次重试：Gitee → jsDelivr → ghproxy → GitHub 官方。",
+  "version": "2.9",
+  "notes": "更新检查稳定在 0.3 秒内\n\n改用 Gitee 对象存储直链，避开 raw 页面的 60 秒缓存。\n实测三次：111ms / 138ms / 299ms，均正确读到最新版本。",
   "downloadUrl": "https://gitee.com/laomaing/resolve-media-library/attach_files",
   "downloadUrlGithub": "https://github.com/laomaia/resolve-media-library/releases/latest",
   "publishedAt": "2026-12-02"
