@@ -1,0 +1,7 @@
+{
+  "name": "resolve-media-importer",
+  "version": "1.0.0",
+  "description": "网盘 / 本地素材一键导入 DaVinci Resolve 媒体池",
+  "main": "main.js",
+  "private": true
+}

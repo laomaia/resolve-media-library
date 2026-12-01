@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self' file: data:;" />
+  <title>素材库</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="dot" id="connDot"></span>
+      <h1>素材库</h1>
+    </div>
+    <input type="search" id="searchInput" class="search" placeholder="搜索素材…" />
+    <div class="top-actions">
+      <button id="btnOnTop" class="btn btn-sm active" title="窗口始终浮在达芬奇上方">置顶</button>
+      <button id="btnRefresh" class="btn btn-sm" title="重新扫描素材文件夹">刷新</button>
+      <button id="btnSettings" class="btn btn-sm" title="设置">设置</button>
+    </div>
+  </header>
+
+  <!-- 类型标签：横向等宽，只有四类 -->
+  <nav class="typetabs" id="typeTabs">
+    <button class="typetab active" data-type="audio">
+      <span class="typetab-icon icon-audio">♪</span>
+      <span class="typetab-label">音效</span>
+      <span class="typetab-count" id="cntAudio">0</span>
+    </button>
+    <button class="typetab" data-type="bgm">
+      <span class="typetab-icon icon-bgm">♫</span>
+      <span class="typetab-label">BGM</span>
+      <span class="typetab-count" id="cntBgm">0</span>
+    </button>
+    <button class="typetab" data-type="image">
+      <span class="typetab-icon icon-image">▣</span>
+      <span class="typetab-label">图片</span>
+      <span class="typetab-count" id="cntImage">0</span>
+    </button>
+    <button class="typetab" data-type="video">
+      <span class="typetab-icon icon-video">▶</span>
+      <span class="typetab-label">视频</span>
+      <span class="typetab-count" id="cntVideo">0</span>
+    </button>
+  </nav>
+
+  <!-- 标签筛选：只在 BGM 页显示 -->
+  <nav class="tagbar" id="tagBar" style="display:none">
+    <div class="tagbar-row" id="tagRowMood">
+      <span class="tagbar-label">情绪</span>
+      <div class="tagbar-tags" data-dim="mood"></div>
+    </div>
+    <div class="tagbar-row" id="tagRowStyle">
+      <span class="tagbar-label">风格</span>
+      <div class="tagbar-tags" data-dim="style"></div>
+    </div>
+  </nav>
+
+  <main class="content">
+    <div class="grid-wrap">
+      <div class="grid" id="itemGrid"></div>
+      <div class="empty" id="emptyState">
+        <div class="empty-title">还没有素材</div>
+        <div class="empty-sub">点右上角「设置」选择素材文件夹，然后「刷新」</div>
+      </div>
+    </div>
+  </main>
+
+  <footer class="statusbar">
+    <span id="statusText">就绪</span>
+    <span class="spacer"></span>
+    <span id="resultText" class="result-text"></span>
+    <span class="divider">·</span>
+    <span id="statSize" class="muted"></span>
+    <!-- 状态筛选：不起眼的小按钮 -->
+    <button id="btnStatusFilter" class="status-filter" title="筛选下载状态">全部</button>
+    <span class="divider">·</span>
+    <span id="versionText" class="muted"></span>
+  </footer>
+
+  <!-- 状态筛选浮层 -->
+  <div class="popover" id="statusPopover">
+    <button class="popover-item active" data-status="all">全部</button>
+    <button class="popover-item" data-status="local">已下载</button>
+    <button class="popover-item" data-status="remote">仅云端</button>
+  </div>
+
+  <!-- 设置弹窗 -->
+  <div class="modal-mask" id="settingsMask">
+    <div class="modal">
+      <div class="modal-head">
+        <h3>设置</h3>
+        <button id="btnSettingsClose" class="btn btn-sm">关闭</button>
+      </div>
+      <div class="modal-body">
+        <div class="field">
+          <span>素材来源</span>
+          <div class="source-tabs">
+            <button id="tabLocal" class="src-tab active" data-type="local">
+              <b>本地文件夹</b>
+              <small>选个文件夹就能用，零配置</small>
+            </button>
+            <button id="tabWebdav" class="src-tab" data-type="webdav">
+              <b>坚果云</b>
+              <small>直连云端，按需下载</small>
+            </button>
+          </div>
+        </div>
+
+        <!-- 本地模式 -->
+        <div id="panelLocal">
+          <label class="field">
+            <span>素材文件夹</span>
+            <div class="path-row">
+              <input type="text" id="inpLocalRoot" readonly placeholder="还没选择" />
+              <button id="btnPickLocal" class="btn btn-sm">选择…</button>
+            </div>
+            <small class="tip">可以选本地目录，也可以选网盘客户端同步下来的文件夹。</small>
+          </label>
+        </div>
+
+        <!-- WebDAV 模式 -->
+        <div id="panelWebdav" style="display:none">
+          <label class="field">
+            <span>WebDAV 地址</span>
+            <input type="text" id="inpBaseUrl" placeholder="https://dav.jianguoyun.com/dav/" />
+          </label>
+          <label class="field">
+            <span>账号（坚果云邮箱）</span>
+            <input type="text" id="inpUsername" placeholder="you@example.com" />
+          </label>
+          <label class="field">
+            <span>应用密码</span>
+            <input type="password" id="inpPassword" placeholder="不是登录密码" />
+            <small class="tip">
+              在坚果云网页版「账户信息 → 安全选项 → 第三方应用管理」生成应用密码。
+            </small>
+          </label>
+          <label class="field">
+            <span>素材库路径</span>
+            <input type="text" id="inpRemoteRoot" placeholder="我的坚果云/素材库" />
+          </label>
+          <label class="field">
+            <span>本地缓存目录</span>
+            <div class="path-row">
+              <input type="text" id="inpLibraryRoot" readonly />
+              <button id="btnPickRoot" class="btn btn-sm">更改</button>
+            </div>
+          </label>
+        </div>
+
+        <div id="testResult" class="test-result"></div>
+
+        <div class="modal-actions">
+          <button id="btnTest" class="btn">测试连接</button>
+          <button id="btnDiagnose" class="btn">诊断</button>
+          <span class="spacer"></span>
+          <button id="btnSaveConfig" class="btn btn-primary">保存</button>
+        </div>
+        <pre id="diagOutput" class="diag-output" style="display:none"></pre>
+      </div>
+    </div>
+  </div>
+
+  <!-- 标签编辑弹窗 -->
+  <div class="modal-mask" id="tagMask">
+    <div class="modal modal-tag">
+      <div class="modal-head">
+        <h3 id="tagTitle">编辑标签</h3>
+        <button id="btnTagClose" class="btn btn-sm">关闭</button>
+      </div>
+      <div class="modal-body">
+        <div class="tag-edit-group">
+          <div class="tag-edit-label">情绪</div>
+          <div class="tag-picker" id="pickerMood"></div>
+        </div>
+        <div class="tag-edit-group">
+          <div class="tag-edit-label">风格</div>
+          <div class="tag-picker" id="pickerStyle"></div>
+        </div>
+        <div class="tag-edit-hint" id="tagHint"></div>
+        <div class="modal-actions">
+          <button id="btnTagClear" class="btn">清空</button>
+          <span class="spacer" style="flex:1"></span>
+          <button id="btnTagSave" class="btn btn-primary">保存</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script src="js/renderer.js"></script>
+</body>
+</html>
