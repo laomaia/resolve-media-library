@@ -1,0 +1,15 @@
+<!DOCTYPE html><html><head><meta charset="utf-8">
+<link rel="stylesheet" href="../plugin/com.dsh.mediaimport/css/styles.css">
+</head><body>
+<button id="b1" class="update-badge" style="display:none">有新版本</button>
+<pre id="out"></pre>
+<script>
+setTimeout(() => {
+  const b = document.getElementById('b1');
+  const cs = getComputedStyle(b);
+  document.getElementById('out').textContent =
+    'inline style: ' + b.style.display + '\n' +
+    'computed display: ' + cs.display + '\n' +
+    'offsetWidth: ' + b.offsetWidth + ' (0 表示不可见)';
+}, 400);
+</script></body></html>

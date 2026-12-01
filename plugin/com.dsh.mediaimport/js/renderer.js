@@ -1082,9 +1082,13 @@ el.btnUpdateNow.addEventListener('click', async () => {
       '<br><br>请关闭 DaVinci Resolve 后重新打开，再进入素材库面板。' +
       '<br>（重启插件窗口不够，必须重启整个达芬奇）';
 
-    // 徽章提示改成「需重启」
+    // 更新装完了，把徽章隐藏掉，避免下次打开还残留
     if (el.btnUpdate) {
       el.btnUpdate.textContent = '更新完成，需重启达芬奇';
+      // 短暂显示 3 秒告知用户，然后自动隐藏
+      setTimeout(() => {
+        hideUpdateBadge();
+      }, 3000);
     }
 
     toast('更新已安装，请重启达芬奇', 'ok');
@@ -1191,6 +1195,10 @@ el.btnCheckUpdate.addEventListener('click', async () => {
 
 // ── 启动 ──────────────────────────────────────────────────────
 (async function init() {
+  // 启动时先确保徽章是隐藏的，避免任何残留显示
+  hideUpdateBadge();
+  el.updateMask.classList.remove('show');
+
   await loadConfig();
   await syncOnTopButton();   // 让按钮显示与窗口实际置顶状态一致
   await loadTagSchema();

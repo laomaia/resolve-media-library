@@ -21,42 +21,35 @@ const http = require('http');
 const { URL } = require('url');
 
 /**
- * 更新清单地址，GitHub 优先，失败才回退国内源。
+ * 更新清单地址
  *
- * 顺序设计：
- *   1. GitHub 代理 ghproxy（国内可通，且内容与 GitHub 一致）
- *   2. GitHub 官方 raw
- *   3. jsDelivr（GitHub 的 CDN 镜像）
- *   4. Gitee 对象存储直链（国内兜底）
- *   5. Gitee raw 页面（带时间戳防缓存）
+ * 顺序：GitHub 代理 → Gitee → jsDelivr → GitHub 官方
  *
- * 每个地址的超时是独立的，只要有一个通就返回，不会全部超时。
+ * 实测数据（国内）：
+ *   ghproxy.net             ~1.1s
+ *   raw.giteeusercontent    ~0.4s
+ *   gitee.com               ~0.4s
+ *   cdn.jsdelivr.net        ~0.9s（但缓存可能滞后数天）
+ *   raw.githubusercontent   经常超时
+ *
+ * GitHub 官方放最后：它经常超时，放前面会拖慢整体（每次白等 6 秒）。
  */
 const GITHUB_MANIFEST =
   'https://raw.githubusercontent.com/laomaia/resolve-media-library/main/version.json';
 
 const MANIFEST_URLS = [
-  // GitHub 代理（国内可用，内容来自 GitHub）
   'https://ghproxy.net/' + GITHUB_MANIFEST,
-  // GitHub 官方
-  GITHUB_MANIFEST,
-  // GitHub 的 jsDelivr 镜像
-  'https://cdn.jsdelivr.net/gh/laomaia/resolve-media-library@main/version.json',
-  // Gitee 对象存储直链（国内兜底）
   'https://raw.giteeusercontent.com/laomaing/resolve-media-library/raw/main/version.json',
-  // Gitee raw 页面（带时间戳防 60 秒缓存）
   'https://gitee.com/laomaing/resolve-media-library/raw/main/version.json',
+  'https://cdn.jsdelivr.net/gh/laomaia/resolve-media-library@main/version.json',
+  GITHUB_MANIFEST,
 ];
 
 const DEFAULT_MANIFEST_URL = MANIFEST_URLS[0];
 const FALLBACK_URLS = MANIFEST_URLS.slice(1);
 
-/**
- * 单个地址的超时。
- * GitHub 官方在国内可能很久才失败，所以设短一些（6 秒），
- * 让它快速失败好交给下一个地址；国内源都很快，不需要长超时。
- */
-const CHECK_TIMEOUT = 6000;
+/** 单地址超时。缩短到 4 秒，避免一个源不通就拖慢整体。 */
+const CHECK_TIMEOUT = 4000;
 
 /** 把 "2.5" / "v2.5" / "2.5.1" 解析成可比较的数字数组 */
 function parseVersion(v) {
@@ -162,6 +155,7 @@ async function checkUpdate(currentVersion, opts = {}) {
   const tried = [];
   let best = null;        // 解析成功的清单里，版本最高的那个
   let lastError = '';
+  let sameCount = 0;      // 连续返回「等于本地版本」的源数量
 
   for (const url of urls) {
     let host = url;
@@ -200,12 +194,17 @@ async function checkUpdate(currentVersion, opts = {}) {
       best = data;
     }
 
-    // 提前退出条件：
-    //  - 显式指定地址 → 只试一个
-    //  - 已经发现比本地新的版本 → 足够判断「有更新」，不再等其它源
-    //  - 试完全部 GitHub 源都没发现新版本 → 用 Gitee 兜底确认一次
     if (opts.url) break;
+
+    // 已经发现比本地新的版本 → 足够判断「有更新」，不必再问其它源
     if (best && compareVersion(best.version, currentVersion) > 0) break;
+
+    // 连续两个源都返回「等于本地版本」→ 基本可确认已是最新，
+    // 不再为了等一个可能超时的源白白拖几秒
+    if (compareVersion(data.version, currentVersion) === 0) {
+      sameCount += 1;
+      if (sameCount >= 2) break;
+    }
   }
 
   if (!best) {
