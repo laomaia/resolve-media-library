@@ -124,6 +124,8 @@ window.mediaLibrary = {
 
   startDrag: () => {},
   onDragError: () => () => {},
+  onUpdateProgress: () => () => {},
+  applyUpdate: async () => ({ ok: true, version: '3.9', copied: 17, skipped: [], backup: '' }),
   importToPool: async () => ({ ok: true, imported: 1, failed: [] }),
 
   onSyncProgress: (cb) => {
@@ -149,5 +151,6 @@ window.mediaLibrary = {
   }),
 
   toggleAlwaysOnTop: async () => ({ ok: true, alwaysOnTop: true }),
+  getAlwaysOnTop: async () => ({ ok: true, alwaysOnTop: false }),
   dockRight: async () => ({ ok: true }),
 };

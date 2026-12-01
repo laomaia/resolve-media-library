@@ -292,40 +292,39 @@ body { display: flex; flex-direction: column; }
   border: 1.5px solid #6a8db8;
 }
 
-.play-btn {
+/* 播放提示：默认隐藏，悬停或未下载时出现 */
+.play-hint {
   position: absolute;
   right: 8px;
   bottom: 8px;
-  width: 26px;
-  height: 26px;
+  width: 24px;
+  height: 24px;
   border-radius: 50%;
-  border: none;
-  background: rgba(0, 0, 0, 0.6);
+  background: rgba(0, 0, 0, 0.55);
   color: #ddd;
-  font-size: 11px;
-  cursor: pointer;
+  font-size: 10px;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 0;
-  transition: background 0.12s, color 0.12s;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.15s, background 0.15s;
 }
 
-.play-btn:hover { background: var(--accent); color: #fff; }
+/* 悬停时提示「可以点」 */
+.card:hover .play-hint { opacity: 1; }
 
-/* 播放中：按钮变绿，图标换成暂停 */
-.card.playing .play-btn {
+/* 播放中：变成绿底暂停 */
+.card.playing .play-hint {
+  opacity: 1;
   background: var(--ok);
   color: #fff;
 }
 
-.pb-icon {
-  font-size: 10px;
-  line-height: 1;
-  letter-spacing: -1px;
-}
+.card.playing .play-hint .pb-icon { font-size: 9px; letter-spacing: -1px; }
 
-.card.playing .pb-icon { font-size: 9px; }
+/* 未下载的素材常驻显示下载提示 */
+.card .play-hint.is-download { opacity: 1; }
 
 .card-body {
   padding: 7px 9px 8px;

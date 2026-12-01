@@ -205,6 +205,12 @@ async function loadItems() {
 
 // ── 渲染 ──────────────────────────────────────────────────────
 
+/**
+ * 拖拽后抑制一次点击
+ * 浏览器在拖拽结束时会补发一次 click，不拦的话松手就误触发播放
+ */
+let suppressClick = false;
+
 /** 当前类型筛选后的素材 */
 function itemsOfType(type) {
   return state.items.filter((it) => (it.type || it.kind) === type);
@@ -284,13 +290,15 @@ function makeCard(it) {
   const isLocal = it.status === 'local';
   const isAudio = type === 'audio' || type === 'bgm';
 
-  // 缩略区只保留必要信息：状态点 + 类型图标 + 试听按钮
+  // 缩略区只保留必要信息：状态点 + 类型图标 + 播放指示
   let statusDot = '';
   if (isLocal) statusDot = '<span class="dot-local" title="已下载"></span>';
   else statusDot = '<span class="dot-remote" title="仅云端"></span>';
 
-  const playBtn = isAudio
-    ? `<button class="play-btn" title="${isLocal ? '试听' : '需先下载'}">${isLocal ? '<span class="pb-icon">▶</span>' : '↓'}</button>`
+  // 播放提示只在悬停或播放时出现；未下载时显示下载箭头并常驻
+  const playHint = isAudio
+    ? `<span class="play-hint${isLocal ? '' : ' is-download'}" title="${isLocal ? '点击播放' : '点击下载'}">` +
+      `${isLocal ? '<span class="pb-icon">▶</span>' : '↓'}</span>`
     : '';
 
   // 标签行（只显示前 3 个，多了省略）
@@ -306,7 +314,7 @@ function makeCard(it) {
     <div class="card-thumb kind-${type}">
       <span class="kind-icon">${meta.icon}</span>
       ${statusDot}
-      ${playBtn}
+      ${playHint}
       <span class="playing-bars"><i></i><i></i><i></i></span>
     </div>
     <div class="card-body">
@@ -319,28 +327,32 @@ function makeCard(it) {
     </div>
   `;
 
-  const playEl = card.querySelector('.play-btn');
-  if (playEl) {
-    playEl.addEventListener('click', (e) => {
-      e.stopPropagation();
-      e.preventDefault();
-      if (isLocal) playItem(it, card);
-      else ensureLocal(it).then((ok) => { if (ok) playItem(it, card); });
+  // ── 单击卡片：播放 / 暂停（仅音频类）──
+  if (isAudio) {
+    card.addEventListener('click', (e) => {
+      // 从拖拽释放过来的不算点击
+      if (suppressClick) {
+        suppressClick = false;
+        return;
+      }
+      if (isLocal) {
+        playItem(it, card);
+      } else {
+        ensureLocal(it).then((ok) => { if (ok) playItem(it, card); });
+      }
     });
-    playEl.addEventListener('mousedown', (e) => e.stopPropagation());
   }
 
+  // ── 拖拽：按住拖动到时间轴 ──
   card.draggable = true;
   card.addEventListener('dragstart', (e) => {
     e.preventDefault();
+    suppressClick = true;   // 拖拽开始后，松手时不要触发点击播放
     beginDrag(it);
   });
-
-  card.addEventListener('dblclick', () => {
-    if (isAudio) {
-      if (isLocal) playItem(it, card);
-      else ensureLocal(it);
-    }
+  card.addEventListener('dragend', () => {
+    // 稍等一下再复位，确保 click 事件已经处理完
+    setTimeout(() => { suppressClick = false; }, 200);
   });
 
   // 右键：编辑标签
@@ -570,7 +582,6 @@ function setCardPlaying(card, playing) {
   const icon = card.querySelector('.pb-icon');
   if (icon) icon.textContent = playing ? '❚❚' : '▶';
 }
-
 /**
  * 播放 / 停止某个素材
  *
@@ -868,13 +879,12 @@ el.searchInput.addEventListener('input', () => {
   render();
 });
 
-// 置顶：按钮状态完全由窗口真实状态决定
+// 置顶：按钮高亮表示当前已置顶，文字始终是「置顶」
 el.btnOnTop.addEventListener('click', async () => {
   const res = await api.toggleAlwaysOnTop();
   if (res.ok) {
     el.btnOnTop.classList.toggle('active', res.alwaysOnTop);
-    el.btnOnTop.textContent = res.alwaysOnTop ? '置顶' : '未置顶';
-    toast(res.alwaysOnTop ? '已置顶' : '已取消置顶', 'ok');
+    if (!res.alwaysOnTop) toast('已取消置顶', 'ok');
   }
 });
 
@@ -884,7 +894,6 @@ async function syncOnTopButton() {
     const res = await api.getAlwaysOnTop();
     if (res.ok) {
       el.btnOnTop.classList.toggle('active', res.alwaysOnTop);
-      el.btnOnTop.textContent = res.alwaysOnTop ? '置顶' : '未置顶';
     }
   } catch {
     // 忽略
