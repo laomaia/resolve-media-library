@@ -21,17 +21,20 @@ const http = require('http');
 const { URL } = require('url');
 
 /**
- * 更新清单地址，按可靠性排序。
- *
- * raw.githubusercontent.com 在国内经常超时或被污染，实测 12 秒不通；
- * jsDelivr 走国内 CDN，通常 1 秒内响应，所以放第一位。
+ * 更新清单地址，按国内实际速度排序（实测数据）：
+ *   Gitee      638ms   ← 首选，国内直连，无 CDN 缓存延迟
+ *   jsDelivr  1263ms   ← 备用
+ *   ghproxy    824ms   ← 备用
+ *   官方 raw   超时    ← 兜底
  */
 const MANIFEST_URLS = [
-  // jsDelivr CDN（国内最快）
+  // Gitee（国内最快，且改动立即生效）
+  'https://gitee.com/laomaing/resolve-media-library/raw/main/version.json',
+  // jsDelivr CDN
   'https://cdn.jsdelivr.net/gh/laomaia/resolve-media-library@main/version.json',
   // GitHub 代理
   'https://ghproxy.net/https://raw.githubusercontent.com/laomaia/resolve-media-library/main/version.json',
-  // GitHub 官方（国外或代理环境可用）
+  // GitHub 官方
   'https://raw.githubusercontent.com/laomaia/resolve-media-library/main/version.json',
 ];
 

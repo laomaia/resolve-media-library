@@ -3,7 +3,7 @@
     <Plugin>
         <Id>com.dsh.mediaimport</Id>
         <Name>素材库</Name>
-        <Version>2.7</Version>
+        <Version>2.8</Version>
         <Description>本地/坚果云素材库，四类素材（音效/BGM/图片/视频），BGM 标签，拖拽到时间轴</Description>
         <FilePath>main.js</FilePath>
     </Plugin>
